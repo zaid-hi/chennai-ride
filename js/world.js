@@ -47,7 +47,7 @@ class Maker {
 const EDGES = CITY.edges.map((e, i) => {
   const p = e[6], n = p.length / 2, x = new Float32Array(n), z = new Float32Array(n), cum = new Float32Array(n);
   for (let k = 0; k < n; k++) { x[k] = p[k * 2] / 10; z[k] = -p[k * 2 + 1] / 10; if (k) cum[k] = cum[k - 1] + Math.hypot(x[k] - x[k - 1], z[k] - z[k - 1]); }
-  return { i, a: e[0], b: e[1], c: e[2], nm: e[3], ow: !!(e[4] & 1), br: !!(e[4] & 2), fly: !!(e[4] & 4), w: e[5] / 10, x, z, cum, n, len: cum[n - 1], h: e[7] ? e[7].map(v => v / 10) : null };
+  return { i, a: e[0], b: e[1], c: e[2], nm: e[3], ow: !!(e[4] & 1), br: !!(e[4] & 2), fly: !!(e[4] & 4), bw: !!(e[4] & 8) && !(e[4] & 4), w: e[5] / 10, x, z, cum, n, len: cum[n - 1], h: e[7] ? e[7].map(v => v / 10) : null };
 });
 const NODES = [];
 for (const e of EDGES) { (NODES[e.a] = NODES[e.a] || []).push([e, 1]); (NODES[e.b] = NODES[e.b] || []).push([e, -1]); }
@@ -115,10 +115,10 @@ function normalAt(e, k) {
   const rx = -(k ? d1z / l1 : d2z / l2), rz = k ? d1x / l1 : d2x / l2, m = Math.min(1.6, 1 / Math.max(.4, nx * rx + nz * rz)); return [nx * m, nz * m];
 }
 
-const elevated = e => e.fly && Math.max(...e.h) > .3;
+const elevated = e => e.bw || e.fly && Math.max(...e.h) > .3, XI = {};
 
 /* ---------- flat ground. Every layer lies at y = 0, so the top one is drawn first and marks its pixels ---------- */
-const flat = (o, order) => { const m = o.material; m.depthTest = m.depthWrite = false; m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.NotEqualStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; o.renderOrder = order; o.receiveShadow = true; o.frustumCulled = false; o.matrixAutoUpdate = false; return o; };
+const flat = (o, order) => { const m = o.material; m.depthTest = m.depthWrite = false; m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = 516; m.stencilZPass = THREE.ReplaceStencilOp; o.renderOrder = order; o.receiveShadow = true; o.frustumCulled = false; o.matrixAutoUpdate = false; return o; };
 const GR = `vec3 gc(float l,vec2 p){return texture(tG,vec3(p,l)).rgb;}vec3 gn(float l,vec2 p){return texture(tGN,vec3(p,l)).rgb;}
 vec3 dust(vec2 P){float m=smoothstep(.3,.7,ns(P*.23)*.6+ns(P*1.1+7.)*.4);return mix(gc(2.,P*.31)*vec3(.44,.62,.92),gc(3.,P*.27)*vec3(.82,1.08,1.45),m);}`;
 const GNORM = 'wn=normalize(vec3((nr.x*2.-1.)*nk,1.,(1.-nr.y*2.)*nk));';
@@ -182,7 +182,7 @@ const walkMat = std({}, { key: 'walk', tex: ['G', 'GN'], fhead: GR, frag: soil +
   scene.add(flat(walk.mesh(walkMat), -56), flat(road.mesh(roadMat), -60));
 }
 /* lets vehicles and walls sit on the ground, and gives contact shade something to work with */
-{ const m = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ colorWrite: false })); m.renderOrder = -50; m.frustumCulled = false; scene.add(m); baseGround.userData.d = m; }
+{ const m = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ colorWrite: false, stencilWrite: true, stencilRef: 2, stencilFunc: THREE.NotEqualStencilFunc })); m.renderOrder = -50; m.frustumCulled = false; scene.add(m); baseGround.userData.d = m; }
 
 /* rail lines on the ground, and the raised MRTS line */
 const railLine = (pts, w, y) => { const n = pts.length / 2, x = [], z = [], cum = [0]; for (let k = 0; k < n; k++) { x.push(pts[k * 2] / 10); z.push(-pts[k * 2 + 1] / 10); if (k) cum.push(cum[k - 1] + Math.hypot(x[k] - x[k - 1], z[k] - z[k - 1])); } return { x, z, cum, n, len: cum[n - 1], w, c: 0, a: 0, b: 0, h: null }; };
@@ -197,7 +197,7 @@ let MRTS;
 }
 
 /* a raised deck with walls; used by flyovers and the MRTS */
-const deckMat = std({ vertexColors: true, side: THREE.DoubleSide }, { key: 'deck', tex: ['W'], frag: `vec3 an=abs(wn);vec2 tp=an.y>.6?vWP.xz:vec2(vWP.x+vWP.z,vWP.y);vec3 ct=texture(tW,vec3(tp*vec2(.27,-.27),2.)).rgb/.225;diffuseColor.rgb*=ct*(1.-.45*smoothstep(.5,.8,ns(vec2((vWP.x+vWP.z)*1.1,vWP.y*.1))));pA=an.y>.6&&wn.y<0.?.45:.8;` });
+const deckMat = std({ vertexColors: true, side: THREE.DoubleSide }, { key: 'deck', tex: ['W'], frag: `vec3 an=abs(wn);vec2 tp=an.y>.6?vWP.xz:vec2(vWP.x+vWP.z,vWP.y);vec3 ct=texture(tW,vec3(tp*vec2(.27,-.27),2.)).rgb/.225;diffuseColor.rgb*=ct*(1.-.45*smoothstep(.5,.8,ns(vec2((vWP.x+vWP.z)*1.1,vWP.y*.1))));pA=.8;if(wn.y<-.4)totalEmissiveRadiance+=diffuseColor.rgb*.16*(1.-uNight);` });
 function deck(E, solid, rail) {
   const p = [], c = [], A = lin('#a8a094'), B = lin('#d9c94a'), K = lin('#33302c');
   const quad = (a, b, d, e, col) => { for (const v of [a, b, d, a, d, e]) { p.push(...v); c.push(col.r, col.g, col.b); } };
@@ -218,7 +218,7 @@ function deck(E, solid, rail) {
   const m = new THREE.Mesh(g, deckMat); m.castShadow = m.receiveShadow = true; scene.add(m);
 }
 {
-  const F = EDGES.filter(elevated); deck(F, true, .9); deck([MRTS], false, .7);
+  const F = EDGES.filter(e => elevated(e) && !e.bw); deck(F, true, .9); deck([MRTS], false, .7);
   const top = new Ribbon(); for (const e of F) top.strip(e, 0, 0, e.h.map(h => h + .02)); const tm = top.mesh(roadMat.clone()); patch2(tm.material, roadMat); tm.receiveShadow = true; scene.add(tm);
   const mt = new Ribbon(), side = s => { const e = { ...MRTS, x: [], z: [], w: 3 }; for (let k = 0; k < MRTS.n; k++) { const [a, b] = normalAt(MRTS, k); e.x.push(MRTS.x[k] + a * s); e.z.push(MRTS.z[k] + b * s); } return e; };
   for (const s of [-2.1, 2.1]) mt.strip(side(s), 0, 0, MRTS.h.map(h => h + .03)); const rm = mt.mesh(railMat.clone()); patch2(rm.material, railMat); scene.add(rm);
@@ -231,7 +231,7 @@ function deck(E, solid, rail) {
 }
 
 function patch2(m, from) { patch(m, from.userData.o); m.stencilWrite = false; m.depthTest = m.depthWrite = true; m.side = THREE.DoubleSide; }
-function nearRoad2D(x, z) { const L = RG.get(gk(x, z)) || []; for (let q = 0; q < L.length; q += 2) { const e = L[q], k = L[q + 1]; if (elevated(e)) continue; const ax = e.x[k], az = e.z[k], dx = e.x[k + 1] - ax, dz = e.z[k + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < e.w / 2 + 1) return e; } return null; }
+function nearRoad2D(x, z) { const L = RG.get(gk(x, z)) || []; for (let q = 0; q < L.length; q += 2) { const e = L[q], k = L[q + 1]; if (elevated(e) && !e.bw) continue; const ax = e.x[k], az = e.z[k], dx = e.x[k + 1] - ax, dz = e.z[k + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < e.w / 2 + 1) return e; } return null; }
 
 
 
@@ -300,7 +300,7 @@ const Scatter = {
   def(n, parts, r0, r1, cap, o = {}) { const k = { n, src: o.src || n, r0, r1, cap, c: 0, parts: parts.map(([g, m, sh]) => { const im = new THREE.InstancedMesh(g, m, cap); im.frustumCulled = false; im.castShadow = !!sh; im.receiveShadow = !o.noRecv; im.count = 0; if (o.col || r1 < 200) nearShade(im); if (o.col) im.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(im); return im; }), col: o.col }; (this.K[k.src] = this.K[k.src] || []).push(k); },
   fill(x, z) {
     const all = Object.values(this.K).flat(); for (const k of all) { k.c = 0; k.a = k.parts[0].instanceMatrix.array; k.R1 = typeof k.r1 === 'function' ? k.r1() : k.r1; k.R0 = typeof k.r0 === 'function' ? k.r0() : k.r0; }
-    for (const g of chunks.values()) { const it = g.userData.items; if (!it) continue; for (const n in it) { const ks = this.K[n]; if (!ks) continue; const L = it[n]; for (let i = 0; i < L.length; i += 7) { const d = Math.hypot(L[i] - x, L[i + 2] - z); for (const k of ks) { if (d < k.R0 || d >= k.R1 || k.c >= k.cap) continue; const o = k.c * 16, a = k.a, c = Math.cos(L[i + 3]), s = Math.sin(L[i + 3]), w = L[i + 4], h = L[i + 5]; a[o] = c * w; a[o + 1] = 0; a[o + 2] = -s * w; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = h; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = s * w; a[o + 9] = 0; a[o + 10] = c * w; a[o + 11] = 0; a[o + 12] = L[i]; a[o + 13] = L[i + 1]; a[o + 14] = L[i + 2]; a[o + 15] = 1; if (k.col) { const q = k.col[L[i + 6] % k.col.length], b = k.parts[0].instanceColor.array; b[k.c * 3] = q.r; b[k.c * 3 + 1] = q.g; b[k.c * 3 + 2] = q.b; } k.c++; } } } }
+    for (const g of chunks.values()) { const it = g.userData.items; if (!it) continue; for (const n in it) { const ks = this.K[n]; if (!ks) continue; const L = it[n]; for (let i = 0; i < L.length; i += 7) { const d = Math.hypot(L[i] - x, L[i + 2] - z); for (const k of ks) { if (d < k.R0 || d >= k.R1 || k.c >= k.cap) continue; const o = k.c * 16, a = k.a, c = Math.cos(L[i + 3]), s = Math.sin(L[i + 3]), w = L[i + 4], h = L[i + 5]; a[o] = c * w; a[o + 1] = 0; a[o + 2] = -s * w; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = h; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = s * w; a[o + 9] = 0; a[o + 10] = c * w; a[o + 11] = 0; a[o + 12] = L[i]; a[o + 13] = L[i + 1]; if (h < 0) { a[o] = a[o + 2] = a[o + 5] = 0; a[o + 1] = w; a[o + 4] = c * h; a[o + 6] = -s * h; a[o + 13] += .3; } a[o + 14] = L[i + 2]; a[o + 15] = 1; if (k.col) { const q = k.col[L[i + 6] % k.col.length], b = k.parts[0].instanceColor.array; b[k.c * 3] = q.r; b[k.c * 3 + 1] = q.g; b[k.c * 3 + 2] = q.b; } k.c++; } } } }
     for (const k of all) k.parts.forEach((m, i) => { m.count = k.c; if (i) { m.instanceMatrix.array.set(k.a.subarray(0, k.c * 16)); if (k.col) m.instanceColor.array.set(k.parts[0].instanceColor.array.subarray(0, k.c * 3)); } m.instanceMatrix.needsUpdate = true; if (k.col) m.instanceColor.needsUpdate = true; });
     this.at = [x, z]; this.dirty = false; this.wait = .5;
   },
@@ -331,14 +331,14 @@ function rowsOf(key) {
 /* is this spot on some other street? */
 function onRoad(x, z, me, m) {
   const cx = Math.floor(x / GC), cz = Math.floor(z / GC), fx = x / GC - cx, fz = z / GC - cz, a = fx < .2 ? -1 : 0, b = fx > .8 ? 1 : 0, c = fz < .2 ? -1 : 0, d = fz > .8 ? 1 : 0;
-  for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const L = RG.get((cx + i) * 4096 + cz + j); if (!L) continue; for (let q = 0; q < L.length; q += 2) { const e = L[q], k = L[q + 1]; if (e === me || elevated(e)) continue; const ax = e.x[k], az = e.z[k], dx = e.x[k + 1] - ax, dz = e.z[k + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < e.w / 2 + m) return true; } }
+  for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const L = RG.get((cx + i) * 4096 + cz + j); if (!L) continue; for (let q = 0; q < L.length; q += 2) { const e = L[q], k = L[q + 1]; if (e === me || elevated(e) && !e.bw) continue; const ax = e.x[k], az = e.z[k], dx = e.x[k + 1] - ax, dz = e.z[k + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < e.w / 2 + m) return true; } }
   return false;
 }
 const inCols = (C, x, z) => { for (const b of C) { if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue; const q = b.p, n = q.length; let ins = false; for (let a = 0, c = n - 2; a < n; c = a, a += 2) if ((q[a + 1] > z) !== (q[c + 1] > z) && x < (q[c] - q[a]) * (z - q[a + 1]) / (q[c + 1] - q[a + 1]) + q[a]) ins = !ins; if (ins) return true; } return false; };
 const WST = 2.5, KERB = .16;
 /* raised footpath under a point, or 0 */
 function groundH(x, z) { const r = nearRoad(x, z, 0, 2, 0); if (!r || r.out < .02 || r.out > 2 || !r.e.wk) return 0; const px = r.e.x[r.k] + r.dx * r.t, pz = r.e.z[r.k] + r.dz * r.t, side = (x - px) * -r.dz + (z - pz) * r.dx > 0 ? 1 : 2; return r.e.wk[Math.min(r.e.wk.length - 1, Math.floor(r.s / WST))] & side ? KERB * smooth(0, .12, r.out) : 0; }
-const under = (x, z) => decksAt(x, z).some(d => d.d < d.hw + 1.2);
+const under = (x, z) => decksAt(x, z).some(d => d.d < d.hw + 1.2 + (d.bw ? d.h * SK : 0));
 const Mesher = () => ({ p: [], n: [], c: [], f: [], s: [], ix: [], k: 0 });
 function* buildChunk(key) {
   const G = new THREE.Group(), M = Mesher(), S = { p: [], u: [], n: [], ix: [], k: 0 }, K = { p: [], n: [], a: [], ix: [], k: 0 }, WR = [], items = {}, cols = [...(SOLID[key] || [])], o = {}, o2 = {};
@@ -352,7 +352,7 @@ function* buildChunk(key) {
     quad([V(a1, y0, d1), V(a1, y0, d0), V(a1, y1, d0), V(a1, y1, d1)], U1, c, BF, B0); quad([V(a0, y0, d0), V(a0, y0, d1), V(a0, y1, d1), V(a0, y1, d0)], U0, c, BF, B0);
   };
   const board = (W, a, w, y, h, d, q) => { const V = (b, yy) => [W.mx + W.ux * b + W.nx * d, yy, W.mz + W.uz * b + W.nz * d], u0 = (q % 2) / 2, v1 = 1 - (q >> 1) / 16; [V(a - w / 2, y), V(a + w / 2, y), V(a + w / 2, y + h), V(a - w / 2, y + h)].forEach(p => S.p.push(...p)); S.u.push(u0 + .002, v1 - 1 / 16 + .001, u0 + .498, v1 - 1 / 16 + .001, u0 + .498, v1 - .001, u0 + .002, v1 - .001); for (let i = 0; i < 4; i++) S.n.push(W.nx, 0, W.nz); S.ix.push(S.k, S.k + 1, S.k + 2, S.k, S.k + 2, S.k + 3); S.k += 4; };
-  const rows = rowsOf(key); for (const b of rows) cols.push(solidRing(b.ring)); let done = 0;
+  const rows = rowsOf(key); for (const b of rows) cols.push(solidRing(b.ring)); let done = 0, FM = null; const softItem = (t, k, x, z, a, b, yw) => { const it = items[t]; soft(cols, x, z, a, b, yw, { k, it, i: it.length - 7 }); }; for (const q of XI[key] || []) put(...q);
   for (const b of rows) {
     if (++done % 12 === 0) yield;
     const R = b.ring, m = R.length, s = hash(R[0][0] * 3.7 + R[0][1]), H = k => hash(s * 913 + k * 7.13), fl = Math.max(1, Math.round(b.h / 3.2)), h = b.st > 4 ? b.h : fl * 3.2, big = b.st < 3 && fl > 5;
@@ -384,7 +384,7 @@ function* buildChunk(key) {
         } else if (gap > 2.2 && gap < 16) {
           /* compound wall with a gate, garden behind it */
           const d = gap - .5, gw = L > 6 ? 3 : 2.4, gp = L * (H(21) < .5 ? .25 : .75), wc = H(22) < .5 ? c : TRIM[4], wh = 1.35 + H(23) * .5; const V = (a, d) => [x0 + ux * a + nx * d, -y0 + uz * a + nz * d]; const ok = a => { const p = V(a, d); return !onRoad(p[0], p[1], null, .3) && !inCols(cols, p[0], p[1]); };
-          for (const [a0, a1] of [[-.6, gp - gw / 2], [gp + gw / 2, L + .6]]) if (a1 - a0 > .8 && ok(a0) && ok(a1) && ok((a0 + a1) / 2)) { wbox(W, a0, a1, 0, wh, d - .2, d, wc); wbox(W, a0 - .04, a1 + .04, wh, wh + .09, d - .25, d + .05, trim); const p = V((a0 + a1) / 2, d - .1); solid2(cols, p[0], p[1], a1 - a0, .3, Math.atan2(-uz, ux)); }
+          for (const [a0, a1] of [[-.6, gp - gw / 2], [gp + gw / 2, L + .6]]) if (a1 - a0 > .8 && ok(a0) && ok(a1) && ok((a0 + a1) / 2)) for (let n = Math.ceil((a1 - a0) / 3), q = 0; q < n; q++) { const b0 = lerp(a0, a1, q / n), b1 = lerp(a0, a1, (q + 1) / n), v0 = M.k; wbox(W, b0, b1, 0, wh, d - .2, d, wc); wbox(W, b0 - .04, b1 + .04, wh, wh + .09, d - .25, d + .05, trim); const p = V((b0 + b1) / 2, d - .1); soft(cols, p[0], p[1], b1 - b0, .3, Math.atan2(-uz, ux), { k: 'wall', G, v0, v1: M.k }); }
           if (ok(gp)) for (const q of [-1, 1]) wbox(W, gp + q * (gw / 2 + .12) - .18, gp + q * (gw / 2 + .12) + .18, 0, wh + .5, d - .3, d + .08, trim);
           for (let q = 0; q < 2; q++) if (H(24 + q) < .55 && d > 3) { const a = L * (.15 + .7 * H(26 + q)), p = V(a, d * (.35 + .4 * H(28 + q))); if (!inCols(cols, p[0], p[1])) put(H(28 + q) < .2 ? palmOf(q) : treeOf(H(35 + q) * 100 | 0), p[0], 0, p[1], H(29) * 6, .45 + H(31 + q) * .35, .5 + H(33 + q) * .35); }
           if (H(36) < .4 && d > 4.6) { const p = V(gp, d - 2.8); put('pcar', p[0], 0, p[1], Math.atan2(nx, nz), 1, 1, H(37) * 100 | 0); }
@@ -435,7 +435,7 @@ function* buildChunk(key) {
       }
     }
     /* parked vehicles at the edge of side streets */
-    if (e.c >= 2 && e.c <= 4 && e.len > 20 && !e.br) for (let s = 8; s < e.len - 8; s += 7) { const r = hash(e.i * 1.7 + s * 3.3); if (r > .3) continue; along(e, s, o); const sd = r * 50 % 1 < .5 ? 1 : -1, t = r < .035 ? 'cart' : r < .08 ? 'pauto' : r < .12 && e.w > 5.5 ? 'pcar' : ['pbike', 'pscoot', 'pmoped'][r * 90 % 3 | 0], wd = t === 'pcar' ? 1.7 : t === 'pauto' ? 1.35 : .7, off = e.w / 2 + (t === 'pcar' ? .35 : t === 'cart' ? 1.5 : .15), x = o.x - o.dz * sd * off, z = o.z + o.dx * sd * off; if (onRoad(x, z, e, .6) || inCols(cols, x, z) || (e.c <= 2 && t !== 'pauto' && t !== 'cart')) continue; const yw = Math.atan2(o.dx, o.dz) + (sd > 0 ? 0 : Math.PI) + (hash(s) - .5) * (wd < 1 ? .6 : .08); put(t, x, t === 'cart' && e.c <= 2 ? KERB : 0, z, yw, t === 'cart' ? .9 : 1, t === 'cart' ? .9 : 1, r * 1e4 | 0); cols.push(solidRing(rectRing(x, z, wd, wd < 1 ? 1.8 : t === 'pcar' ? 3.9 : 2.6, yw))); }
+    if (e.c >= 2 && e.c <= 4 && e.len > 20 && !e.br) for (let s = 8; s < e.len - 8; s += 7) { const r = hash(e.i * 1.7 + s * 3.3); if (r > .3) continue; along(e, s, o); const sd = r * 50 % 1 < .5 ? 1 : -1, t = r < .035 ? 'cart' : r < .08 ? 'pauto' : r < .12 && e.w > 5.5 ? 'pcar' : ['pbike', 'pscoot', 'pmoped'][r * 90 % 3 | 0], wd = t === 'pcar' ? 1.7 : t === 'pauto' ? 1.35 : .7, off = e.w / 2 + (t === 'pcar' ? .35 : t === 'cart' ? 1.5 : .15), x = o.x - o.dz * sd * off, z = o.z + o.dx * sd * off; if (onRoad(x, z, e, .6) || inCols(cols, x, z) || (e.c <= 2 && t !== 'pauto' && t !== 'cart')) continue; const yw = Math.atan2(o.dx, o.dz) + (sd > 0 ? 0 : Math.PI) + (hash(s) - .5) * (wd < 1 ? .6 : .08); put(t, x, t === 'cart' && e.c <= 2 ? KERB : 0, z, yw, t === 'cart' ? .9 : 1, t === 'cart' ? .9 : 1, r * 1e4 | 0); if (wd < 1 || t === 'cart') softItem(t, t === 'cart' ? 'cart' : 'bike', x, z, wd, wd < 1 ? 1.8 : 2.6, yw); else solid2(cols, x, z, wd, t === 'pcar' ? 3.9 : 2.6, yw); }
   }
   yield;
   /* open plots: weeds, trees, a few parked things and food carts near the street */
@@ -444,20 +444,21 @@ function* buildChunk(key) {
     for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
       const s = hash(ci * 71 + cj * 37 + i * 13.7 + j * 5.3), s2 = hash(s * 877), x = X0 + (i + s) * st, z = Z0 + (j + s2) * st; if (++c % 60 === 0) yield; if (s2 > .8) continue; const w = areaAt(x, z); if (w >= 0 && w !== 3 && w !== 6) continue;
       const r = nearRoad(x, z, 0, 5, 1); if (!r || r.out < 2.6 || r.out > 45 || under(x, z) || inCols(cols, x, z) || inCols(cols, x + 1.6, z) || inCols(cols, x - 1.6, z) || inCols(cols, x, z + 1.6) || inCols(cols, x, z - 1.6)) continue; const k = hash(s * 331 + s2);
-      if (k < .24) put(treeOf(k * 1e4 | 0), x, 0, z, k * 90, .45 + s * .5, .5 + s2 * .5); else if (k < .3) put(palmOf(k * 1e4 | 0), x, 0, z, k * 90, .9, .8 + s * .4); else if (k < .8) for (let q = 0; q < 1 + (s * 4 | 0); q++) put(q % 2 ? 'bush' : 'bush2', x + Math.cos(q * 2 + s * 9) * q * .9, 0, z + Math.sin(q * 2 + s * 9) * q * .9, s * 50 + q, .5 + hash(s + q) * .8, .4 + hash(s2 + q) * .7); else if (r.out < 9 && k < .9) { const y = Math.atan2(r.dx, r.dz); put(k < .84 ? 'cart' : k < .87 ? 'pauto' : 'pcar', x, 0, z, y + (s < .5 ? Math.PI : 0), k < .84 ? .9 : 1, k < .84 ? .9 : 1, s * 1e4 | 0); cols.push(solidRing(rectRing(x, z, 1.7, k < .84 ? 2.4 : 3, y))); }
+      if (k < .24) put(treeOf(k * 1e4 | 0), x, 0, z, k * 90, .45 + s * .5, .5 + s2 * .5); else if (k < .3) put(palmOf(k * 1e4 | 0), x, 0, z, k * 90, .9, .8 + s * .4); else if (k < .8) for (let q = 0; q < 1 + (s * 4 | 0); q++) put(q % 2 ? 'bush' : 'bush2', x + Math.cos(q * 2 + s * 9) * q * .9, 0, z + Math.sin(q * 2 + s * 9) * q * .9, s * 50 + q, .5 + hash(s + q) * .8, .4 + hash(s2 + q) * .7); else if (r.out < 9 && k < .9) { const y = Math.atan2(r.dx, r.dz); put(k < .84 ? 'cart' : k < .87 ? 'pauto' : 'pcar', x, 0, z, y + (s < .5 ? Math.PI : 0), k < .84 ? .9 : 1, k < .84 ? .9 : 1, s * 1e4 | 0); if (k < .84) softItem('cart', 'cart', x, z, 1.7, 2.4, y); else solid2(cols, x, z, 1.7, 3, y); }
     }
   }
   yield;
   const Tr = CITY.t[key] || []; for (let i = 0; i < Tr.length; i += 3) { const x = Tr[i] / 10, z = -Tr[i + 1] / 10, a = hash(x + z), p = Tr[i + 2] === 1; put(p ? palmOf(a * 1000 | 0) : treeOf(a * 1000 | 0), x, 0, z, a * 40, p ? .8 + a * .4 : .65 + a * .5, p ? .85 + hash(x) * .5 : .7 + hash(x) * .45); }
   const Ln = CITY.l[key] || []; for (let i = 0; i < Ln.length; i += 3) { const x = Ln[i] / 10, z = -Ln[i + 1] / 10, a = lampYaw(x, z), g = 0; put('lamp', x, g, z, a); put('pool', x + Math.sin(a) * 2.4, 0, z + Math.cos(a) * 2.4); }
   const mk = (p, n, at, ix, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (n) g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(n, v => v * 127), 3, true)); for (const [k, a, c] of at) g.setAttribute(k, a.length !== undefined && !(a instanceof Array) ? new THREE.BufferAttribute(a, c, a instanceof Uint8Array) : new THREE.Float32BufferAttribute(a, c)); if (ix) g.setIndex(ix); return new THREE.Mesh(g, mat); };
-  if (M.k) { const m = mk(M.p, M.n, [['color', Uint8Array.from(M.c, v => clamp(v, 0, 1) * 255), 3], ['aF', M.f, 4], ['aS', M.s, 4]], M.ix, facade); m.castShadow = m.receiveShadow = true; G.add(m); }
+  if (M.k) { const m = mk(M.p, M.n, [['color', Uint8Array.from(M.c, v => clamp(v, 0, 1) * 255), 3], ['aF', M.f, 4], ['aS', M.s, 4]], M.ix, facade); m.castShadow = m.receiveShadow = true; G.add(m); FM = m; }
   yield;
   if (S.k) { const m = mk(S.p, S.n, [['uv', S.u, 2]], S.ix, signMat); m.receiveShadow = true; G.add(m); }
   if (K.k) { const m = mk(K.p, K.n, [['aK', K.a, 3]], K.ix, pathMat); m.receiveShadow = true; G.add(m); }
   if (WR.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(WR, 3)); G.add(new THREE.LineSegments(g, wireMat)); }
-  const [i, j] = key.split('_'); G.userData = { x: BX[0] + (+i + .5) * CH, z: -(BX[1] + (+j + .5) * CH), items, tris: M.ix.length / 3 }; G.children.forEach(c => { c.matrixAutoUpdate = false; }); colliders.set(key, cols); return G;
+  const [i, j] = key.split('_'); G.userData = { x: BX[0] + (+i + .5) * CH, z: -(BX[1] + (+j + .5) * CH), items, fm: FM, tris: M.ix.length / 3 }; G.children.forEach(c => { c.matrixAutoUpdate = false; }); colliders.set(key, cols); return G;
 }
+function soft(cols, x, z, w, d, a, s) { const b = solidRing(rectRing(x, z, w, d, a)); b.soft = s; cols.push(b); return b; }
 function solid2(cols, x, z, w, d, a) { cols.push(solidRing(rectRing(x, z, w, d, a))); }
 function lampYaw(x, z) { const r = nearRoad(x, z, 0, 3, 0) || nearRoad(x, z, 0); if (!r) return 0; const px = r.e.x[r.k] + r.dx * r.t, pz = r.e.z[r.k] + r.dz * r.t; return Math.atan2(px - x, pz - z); }
 let job = null, jobK = '';
@@ -471,21 +472,26 @@ function streamChunks(x, z, budget) {
   for (const [k, g] of chunks) if (Math.hypot(g.userData.x - x, g.userData.z - z) > viewR + 420) { scene.remove(g); g.children.forEach(c => c.geometry.dispose()); chunks.delete(k); colliders.delete(k); Scatter.dirty = true; }
   return left;
 }
-/* push a circle out of walls. returns the push direction or null */
-function hitWalls(p, r) {
+/* one solid against a circle: how far and which way it pushes, or null */
+function hitOne(b, p, r) {
+  let ins = false, bd = 1e9, qx = 0, qz = 0; const q = b.p, n = q.length;
+  for (let a = 0, c = n - 2; a < n; c = a, a += 2) { const x0 = q[c], z0 = q[c + 1], x1 = q[a], z1 = q[a + 1], dx = x1 - x0, dz = z1 - z0, t = clamp(((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz || 1), 0, 1), ex = x0 + dx * t, ez = z0 + dz * t, d = Math.hypot(p.x - ex, p.z - ez); if (d < bd) { bd = d; qx = ex; qz = ez; } if ((z1 > p.z) !== (z0 > p.z) && p.x < (x0 - x1) * (p.z - z1) / (z0 - z1) + x1) ins = !ins; }
+  if (!ins && bd >= r) return null; let nx = p.x - qx, nz = p.z - qz; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if (ins) { nx = -nx; nz = -nz; } return [nx, nz, ins ? bd + r : r - bd];
+}
+/* push a circle out of walls. returns the push direction or null. rider: things that give way are knocked over instead */
+function hitWalls(p, r, rider) {
   const cx = Math.floor((p.x - BX[0]) / CH), cy = Math.floor((-p.z - BX[1]) / CH); let hx = 0, hz = 0, hit = false;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of colliders.get((cx + i) + '_' + (cy + j)) || []) {
-    if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
-    let ins = false, bd = 1e9, qx = 0, qz = 0; const q = b.p, n = q.length;
-    for (let a = 0, c = n - 2; a < n; c = a, a += 2) { const x0 = q[c], z0 = q[c + 1], x1 = q[a], z1 = q[a + 1], dx = x1 - x0, dz = z1 - z0, t = clamp(((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz || 1), 0, 1), ex = x0 + dx * t, ez = z0 + dz * t, d = Math.hypot(p.x - ex, p.z - ez); if (d < bd) { bd = d; qx = ex; qz = ez; } if ((z1 > p.z) !== (z0 > p.z) && p.x < (x0 - x1) * (p.z - z1) / (z0 - z1) + x1) ins = !ins; }
-    if (ins || bd < r) { let nx = p.x - qx, nz = p.z - qz; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if (ins) { nx = -nx; nz = -nz; } const m = ins ? bd + r : r - bd; p.x += nx * m; p.z += nz * m; hx += nx; hz += nz; hit = true; }
+    if (b.gone || p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue; const h = hitOne(b, p, r); if (!h) continue;
+    if (b.soft && rider) { b.t = (b.t || 0) + 1; if (Give.v > 1.2 || b.t > 14) { Give.hit(b, rider); continue; } }
+    p.x += h[0] * h[2]; p.z += h[1] * h[2]; hx += h[0]; hz += h[1]; hit = true;
   }
   if (!hit) return null; const l = Math.hypot(hx, hz) || 1; return [hx / l, hz / l];
 }
 /* how far a sight line gets before a wall (0..1) */
 function sight(ax, az, bx, bz, ay, by) {
   let best = 1; const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz), ks = new Set([ckey(ax, az), ckey(bx, bz)]), rx = bx - ax, rz = bz - az;
-  for (const k of ks) for (const b of colliders.get(k) || []) { if (b.x1 < x0 || b.x0 > x1 || b.z1 < z0 || b.z0 > z1) continue; const q = b.p, n = q.length; for (let a = 0, c = n - 2; a < n; c = a, a += 2) { const sx = q[a] - q[c], sz = q[a + 1] - q[c + 1], d = rx * sz - rz * sx; if (Math.abs(d) < 1e-6) continue; const t = ((q[c] - ax) * sz - (q[c + 1] - az) * sx) / d, u = ((q[c] - ax) * rz - (q[c + 1] - az) * rx) / d; if (t > 0 && t < best && u >= 0 && u <= 1) best = t; } }
+  for (const k of ks) for (const b of colliders.get(k) || []) { if (b.gone || b.x1 < x0 || b.x0 > x1 || b.z1 < z0 || b.z0 > z1) continue; const q = b.p, n = q.length; for (let a = 0, c = n - 2; a < n; c = a, a += 2) { const sx = q[a] - q[c], sz = q[a + 1] - q[c + 1], d = rx * sz - rz * sx; if (Math.abs(d) < 1e-6) continue; const t = ((q[c] - ax) * sz - (q[c + 1] - az) * sx) / d, u = ((q[c] - ax) * rz - (q[c + 1] - az) * rx) / d; if (t > 0 && t < best && u >= 0 && u <= 1) best = t; } }
   return best;
 }
 
