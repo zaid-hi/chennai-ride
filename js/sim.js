@@ -1,16 +1,48 @@
 /* Traffic, walkers and cows around the rider. Everyone keeps left, more or less. */
+/* lamps at night: small bright dots with a soft halo, always facing you */
+const Glow = {
+  n: 420, c: 0, begin() { this.c = 0; }, make() {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;varying vec3 c;void main(){v=position.xy;c=instanceColor;vec4 p=viewMatrix*vec4(instanceMatrix[3].xyz,1.);float d=-p.z;p.xy+=position.xy*instanceMatrix[0][0]*(1.+d*.012);p.z+=.25;gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec2 v;varying vec3 c;void main(){float r=length(v);float k=smoothstep(.34,.12,r)*1.6+pow(max(0.,1.-r),3.)*.35;gl_FragColor=vec4(c*k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }), this.n); this.m.setColorAt(0, new THREE.Color()); this.m.frustumCulled = false; this.m.count = 0; this.m.renderOrder = 40; scene.add(this.m);
+  },
+  add(x, y, z, s, r, g, b) { if (this.c >= this.n) return; const a = this.m.instanceMatrix.array, o = this.c * 16; a[o] = s; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1; const q = this.m.instanceColor.array; q[this.c * 3] = r; q[this.c * 3 + 1] = g; q[this.c * 3 + 2] = b; this.c++; },
+  car(v, t) { const nt = U.uNight.value; if (nt < .2 && v.br < .5) return; const h = t.two ? .82 : t.W > 2 ? .85 : t.k === 'auto' ? .72 : .68, w = t.two ? 0 : t.W * .36, L = t.L / 2, rx = v.fz, rz = -v.fx, to = (cam.position.x - v.x) * v.fx + (cam.position.z - v.z) * v.fz; for (const s of w ? [-1, 1] : [0]) { if (to > 0) { if (nt > .2) this.add(v.x + v.fx * L + rx * w * s, v.y + h, v.z + v.fz * L + rz * w * s, t.two ? .42 : .5, 5 * nt, 4.4 * nt, 3.4 * nt); } else { const b = (nt > .2 ? .9 : 0) + v.br * 1.6; this.add(v.x - v.fx * L + rx * w * s, v.y + h + .05, v.z - v.fz * L + rz * w * s, .3, b, b * .06, b * .03); } } },
+  end() { this.m.count = this.c; this.m.instanceMatrix.needsUpdate = this.m.instanceColor.needsUpdate = true; }
+};
+/* people: walk cycles are stored as points per frame; riders are fixed poses that fit each seat */
+const PEOPLE = { walk: [], ride: {} };
+const pplMat = (m, vat) => std({}, { key: 'ppl' + (vat ? 1 : 0), nocol: true, uni: { tA: { value: m.t }, tV: { value: m.v || null }, tN: { value: m.n || null }, uF: { value: m.f || 1 }, uDye: { value: m.dye || 0 } }, vhead: `attribute vec2 aP;varying vec2 vU;varying vec2 vP;uniform sampler2D tV,tN;uniform float uF;
+  ${vat ? 'vec3 at(sampler2D t){float f=aP.x*uF,i=floor(f);int v=gl_VertexID;return mix(texelFetch(t,ivec2(v,int(mod(i,uF))),0).xyz,texelFetch(t,ivec2(v,int(mod(i+1.,uF))),0).xyz,f-i);}' : ''}`, vnorm: vat ? 'objectNormal=at(tN);' : '', vert: (vat ? 'transformed=at(tV);' : '') + 'vU=uv;vP=aP;', fhead: 'uniform sampler2D tA;uniform float uDye;varying vec2 vU,vP;',
+  frag: `vec4 a=texture2D(tA,vU);if(a.a<.3)discard;vec3 c=a.rgb;float h=vP.y;vec3 tn=vec3(fract(h*7.3),fract(h*13.7),fract(h*3.1));c*=mix(vec3(1.),.55+.9*tn,(1.-smoothstep(.55,.9,a.a))*.7);if(a.a<.5){vec3 dy=.52+.48*cos(6.2832*(vec3(0.,.33,.67)+fract(h*17.3)));dy*=dy;c=a.rgb*mix(vec3(.62+.5*fract(h*5.1)),dy*(.45+.75*fract(h*29.)),uDye);}diffuseColor.rgb=c;pR=.85;pA=.5+.5*smoothstep(0.,1.2,vWP.y);` });
+const MIX = [0, 1, 2, 3, 4, 1, 5, 2, 6, 1, 0, 4, 3, 1, 7, 2, 0, 1, 4, 8, 3, 1];
+const People = {
+  sets: [], rs: {}, make() {
+    PEOPLE.walk.forEach(w => { const a = this.set(w, 24, true); a.lo = this.set(w, 60, true, 1); this.sets.push(a); }); for (const k in PEOPLE.ride) this.rs[k] = PEOPLE.ride[k].map(w => { const a = this.set(w, 24, false); a.lo = this.set(w, 30, false, 1); return a; }); this.all = [...this.sets, ...Object.values(this.rs).flat()].flatMap(m => [m, m.lo]);
+  },
+  set(w, n, vat, lod = 0) { const g = new THREE.BufferGeometry(); g.setIndex(lodIx(w.g, lod)); for (const a in w.g.attributes) g.setAttribute(a, w.g.attributes[a]); const A = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', A); const m = new THREE.InstancedMesh(g, w.mat = w.mat || pplMat(w, vat), n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.aP = A; m.cap = n; scene.add(m); return nearShade(m); },
+  put(m, M, ph, sd) { if (m.count >= m.cap) return; m.setMatrixAt(m.count, M); m.aP.setXY(m.count++, ph, sd); },
+  begin() { for (const m of this.all) m.count = 0; }, end() { for (const m of this.all) if (m.count) m.instanceMatrix.needsUpdate = m.aP.needsUpdate = true; }, pick(m, d) { return d > 17 || m.count >= m.cap ? m.lo : m; },
+  walk(p, M, d) { this.put(this.pick(this.sets[MIX[p.who % MIX.length]], d), M, p.ph, hash(p.who)); },
+  ride(v, M, d) { const s = this.rs[v.t.k]; if (s) this.put(this.pick(s[v.who % s.length], d), M, 0, v.sd); if (v.t.k === 'auto' && v.who % 5 < 3) this.put(this.pick(this.rs.autop[0], d), M, 0, v.sd); }
+};
+async function loadPeople() {
+  const W = ['w_Male_Adult_08', 'w_sari', 'w_Male_Adult_14', 'w_kurta', 'w_Male_Adult_15', 'w_Business_Male_06', 'w_Female_Adult_10', 'w_Female_Adult_06', 'w_Female_Adult_05'], R = { me: ['r_me'], moto: ['r_moto1', 'r_moto2'], moped: ['r_moped1'], scooter: ['r_scoot1', 'r_scoot2'], auto: ['r_autod'], autop: ['r_autop'] }, tx = {};
+  const one = async n => { const g = await loadMesh(`assets/p/${n}.bin`), k = g.userData.t; tx[k] = tx[k] || img(`assets/p/${k}.webp`).then(i => { const t = tex2(i, true); t.flipY = false; return t; }); const r = { g, t: await tx[k] };
+    if (g.userData.f) { const { f, vc, vs, raw } = g.userData, n = raw.v.length / 3 / f, V = new Float32Array(n * f * 4), N = new Float32Array(n * f * 4); for (let i = 0; i < n * f; i++) for (let c = 0; c < 3; c++) { V[i * 4 + c] = raw.v[i * 3 + c] / 32767 * vs + vc[c]; N[i * 4 + c] = raw.n[i * 3 + c] / 127; } const mk = a => { const t = new THREE.DataTexture(a, n, f, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; r.v = mk(V); r.n = mk(N); r.f = f; } return r; };
+  await Promise.all([...W.map(async (n, i) => { (PEOPLE.walk[i] = await one(n)).dye = n === 'w_sari' ? .8 : .22; }), ...Object.keys(R).map(async k => { PEOPLE.ride[k] = await Promise.all(R[k].map(one)); })]);
+}
+async function loadLife() { await Promise.all([loadTrees(), loadPeople()]); }
+function startLife() {
+  for (const k in KIND) { const t = KIND[k]; t.m = [vehSet(k, t.n), vehSet(k, t.n, true, 1)]; scene.add(...t.m); } Glow.make(); People.make(); startTrees();
+  const still = (k, lod) => [vehSet(k, 220, true, lod).geometry, VEH[k].mat, true]; for (const [n, k, cap, r, col] of [['pbike', 'moto', 160, 90, null], ['pscoot', 'scooter', 160, 90, KIND.scooter.col], ['pmoped', 'moped', 90, 80, null], ['pauto', 'auto', 40, 160, null], ['pcar', 'hatch', 40, 170, PAINTS], ['cart', 'cart', 24, 150, null]]) { const o = { col: (col || ['#ffffff']).map(lin) }; Scatter.def(n, [still(k, 0)], 0, 22, cap >> 2, o); Scatter.def(n + '1', [still(k, 1)], 22, () => Math.min(r, viewR * .3), cap, { ...o, src: n }); }
+}
+const PAINTS = ['#e8e8e6', '#dcdcda', '#b9bcbe', '#7d8184', '#26282b', '#8c1f1a', '#1f3350', '#5b2320', '#c9c2b2', '#3f4c3c'];
 const KIND = {
-  bike: { g: V.bike({ shirt: '#d9d2c4', helmet: '#1c1c20' }), L: 2.1, W: .8, sp: 1.15, n: 30, col: ['#ffffff', '#ff6a5a', '#7ab8ff', '#9a9a9a', '#ffe08a'] },
-  scooter: { g: V.scooter(), L: 1.9, W: .75, sp: 1, n: 18, col: ['#ffffff', '#ffb0c0', '#a8e0d8', '#ffd98a', '#b8b8ff'] },
-  auto: { g: V.auto({ pass: true }), L: 2.7, W: 1.35, sp: .85, n: 30, col: ['#ffffff'] },
-  car: { g: V.car(), L: 4, W: 1.75, sp: 1.05, n: 22, col: ['#ffffff', '#e8e8ea', '#c03028', '#3a4a5a', '#b9bcc0', '#2f5f9a', '#7a2f2a'] },
-  sedan: { g: V.car({ sedan: true, taxi: true }), L: 4.4, W: 1.75, sp: 1.05, n: 8, col: ['#fff6d8', '#ffffff'] },
-  bus: { g: V.bus(), L: 10.6, W: 2.5, sp: .8, n: 7, col: ['#e8564a', '#5a9fd8', '#7ac06a'] },
-  lorry: { g: V.lorry(), L: 7, W: 2.3, sp: .75, n: 4, col: ['#ffffff'] },
-  cycle: { g: V.cycle(), L: 1.8, W: .7, sp: .4, n: 6, col: ['#ffffff'] }
+  moto: { L: 2, W: .8, sp: 1.15, n: 26, r: .3, col: ['#ffffff'] }, scooter: { L: 1.8, W: .75, sp: 1, n: 16, r: .22, col: ['#e8e8e6', '#7d8184', '#8c1f1a', '#1f3350', '#c9c2b2', '#5b2320', '#4a6a72'] }, moped: { L: 1.9, W: .75, sp: .85, n: 10, r: .26, col: ['#ffffff'] },
+  auto: { L: 2.7, W: 1.35, sp: .85, n: 28, r: .23, col: ['#ffffff'] }, hatch: { L: 3.85, W: 1.7, sp: 1.05, n: 12, r: .31, col: PAINTS }, compact: { L: 3.75, W: 1.65, sp: 1, n: 8, r: .28, col: PAINTS }, sedan: { L: 4.35, W: 1.72, sp: 1.05, n: 8, r: .3, col: PAINTS },
+  van: { L: 3.4, W: 1.55, sp: .95, n: 6, r: .29, col: ['#e8e8e6', '#dcdcda', '#b9bcbe'] }, amby: { L: 4.35, W: 1.7, sp: .9, n: 4, r: .32, col: ['#e6e2d6', '#d9b13a', '#e8e8e6'] }, bus: { L: 11.2, W: 2.6, sp: .8, n: 7, r: .5, col: ['#ffffff'] }, lorry: { L: 9, W: 2.6, sp: .72, n: 3, r: .5, col: ['#ffffff'] }, truck: { L: 6.1, W: 2.2, sp: .8, n: 5, r: .36, col: ['#d9d9d6', '#c9a13a', '#3c5f7e', '#e8e8e6'] }
 };
 const cars = [], walkers = [], cows = [], birds = [], _o = {}, _q = {}, _M = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(0, 0, 0, 'YXZ'), _P = new THREE.Vector3(), _S = new THREE.Vector3(1, 1, 1), _C = new THREE.Color();
-for (const k in KIND) { const t = KIND[k]; t.k = k; t.m = new THREE.InstancedMesh(t.g.geo(), instMat, t.n); t.m.frustumCulled = false; t.m.castShadow = t.m.receiveShadow = true; t.m.setColorAt(0, _C.set('#fff')); scene.add(t.m); for (let i = 0; i < t.n; i++) cars.push({ t, on: false, col: lin(pick(t.col)), x: 0, z: 0, y: 0, yaw: 0, fx: 0, fz: 1, sp: 0, stuck: 0, ghost: 0, push: 0, off: 0 }); }
+for (const k in KIND) { const t = KIND[k]; t.k = k; t.two = t.W < 1; for (let i = 0; i < t.n; i++) cars.push({ t, on: false, col: lin(pick(t.col)), x: 0, z: 0, y: 0, yaw: 0, fx: 0, fz: 1, sp: 0, stuck: 0, ghost: 0, push: 0, off: 0, roll: 0, sd: Math.random(), br: 0, who: Math.random() * 97 | 0, st: 0 }); }
 let density = 1;
 const CS = [12.5, 10.5, 8.5, 5.5, 3.8, 3];
 function laneOf(v) { const w = v.e.w, two = v.t.W < 1; v.off = v.e.ow ? (Math.random() < .5 ? -1 : 1) * w * rnd(.16, two ? .36 : .26) : Math.max(v.t.W / 2 + .1, w * (two ? rnd(.2, .4) : rnd(.22, .28))); }
@@ -34,7 +66,7 @@ function ahead(v, list, me, reach) {
 }
 const honks = [];
 function stepTraffic(dt, P) {
-  for (const k in KIND) KIND[k].c = 0; const obs = [P];
+  for (const k in KIND) for (const m of KIND[k].m) m.count = 0; People.begin(); const obs = [P]; Glow.begin();
   for (const v of cars) {
     const t = v.t; if (!v.on) { if (Math.random() < dt * 3 * density && cars.reduce((n, c) => n + (c.on ? 1 : 0), 0) < cars.length * density) spawnCar(v, P.x, P.z, false); if (!v.on) continue; }
     const far = Math.hypot(v.x - P.x, v.z - P.z); if (far > 340) { v.on = false; continue; }
@@ -46,32 +78,28 @@ function stepTraffic(dt, P) {
     if (v.s >= v.e.len) { const n = v.nx || nextEdge(v.e, v.d, t.W > 2) || [v.e, -v.d]; if (n[0] === v.e && v.e.ow) { v.on = false; continue; } v.s -= v.e.len; const was = v.e; v.e = n[0]; v.d = n[1]; v.nx = null; if (was.w !== v.e.w || was.ow !== v.e.ow) laneOf(v); if (v.s > v.e.len) v.s = v.e.len * .5; }
     poseOn(v, _o); const k = 1 - Math.exp(-dt * (3.2 + v.sp * .25)); const ox = v.x, oz = v.z; const tx = _o.X + _o.dx * v.sp * .28, tz = _o.Z + _o.dz * v.sp * .28; v.x = lerp(v.x, tx, k); v.z = lerp(v.z, tz, k); v.y = lerp(v.y, _o.y, Math.min(1, dt * 8));
     const mx = v.x - ox, mz = v.z - oz, ty = Math.hypot(mx, mz) > .02 ? Math.atan2(mx * .6 + _o.dx * .04, mz * .6 + _o.dz * .04) : v.yaw; let dy = ty - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const lean = clamp(dy * 2.5, -.4, .4); v.yaw += dy * Math.min(1, dt * 7); v.fx = Math.sin(v.yaw); v.fz = Math.cos(v.yaw);
-    const i = t.c++; _E.set(-Math.atan(_o.sl), v.yaw, t.W < 1 ? -lean : 0); t.m.setMatrixAt(i, _M.compose(_P.set(v.x, v.y, v.z), _Q.setFromEuler(_E), _S.set(1, 1, 1))); t.m.setColorAt(i, v.col);
+    if (far < 16) { const cx = cam.position.x - v.x, cz = cam.position.z - v.z; if (cam.position.y < v.y + 3.6 && Math.abs(cx * v.fx + cz * v.fz) < t.L / 2 + .7 && Math.abs(cx * v.fz - cz * v.fx) < t.W / 2 + .5) continue; } /* never look out from inside someone else */
+    const m = t.m[far < 26 ? 0 : 1], i = m.count++, I = m.aI, st = clamp(dy * 1.6, -.55, .55); v.roll = (v.roll + v.sp / t.r * dt) % 6.28318; v.st = lerp(v.st, st, Math.min(1, dt * 6)); v.br = lerp(v.br, want < v.sp - .5 || v.sp < .3 ? 1 : 0, Math.min(1, dt * 8)); _E.set(-Math.atan(_o.sl), v.yaw, t.two ? -lean : 0); m.setMatrixAt(i, _M.compose(_P.set(v.x, v.y, v.z), _Q.setFromEuler(_E), _S.set(1, 1, 1))); m.setColorAt(i, v.col); I.setXYZW(i, v.roll, v.st, v.br, v.sd);
+    if (far < 170) People.ride(v, _M, far); if (far < 260) Glow.car(v, t, far);
   }
-  for (const k in KIND) { const t = KIND[k]; t.m.count = t.c; t.m.instanceMatrix.needsUpdate = true; t.m.instanceColor.needsUpdate = true; }
+  for (const k in KIND) for (const m of KIND[k].m) if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.aI.needsUpdate = true; Glow.end();
 }
-const WM = [false, true].map(w => { const m = new THREE.InstancedMesh(person(w), walkerMat, 60); m.frustumCulled = false; m.castShadow = true; m.setColorAt(0, _C.set('#fff')); scene.add(m); return m; });
-for (let i = 0; i < 110; i++) walkers.push({ w: i % 2, on: false, x: 0, z: 0, col: lin(pick(i % 2 ? ['#c8283c', '#e0a020', '#1f8a6a', '#7a2f8a', '#e0608a', '#2a6ab0', '#e8762a'] : ['#f2eee2', '#8ab4d8', '#c8d8a8', '#e8c890', '#d88a7a', '#5a7a9a'])), sp: rnd(.8, 1.4) });
-const cowM = new THREE.InstancedMesh(cow(), instMat, 8); cowM.frustumCulled = false; cowM.castShadow = true; cowM.setColorAt(0, _C.set('#fff')); scene.add(cowM);
-for (let i = 0; i < 8; i++) cows.push({ on: false, x: 0, z: 0, y: 0, fx: 0, fz: 1, sp: 0, L: 1.8, W: .8, col: lin(pick(['#f4eee2', '#c9a27a', '#8a6a50', '#efe6d6'])) });
-const birdM = new THREE.InstancedMesh((() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .25, 0, 0, -.25, .6, .12, -.05, 0, 0, .25, -.6, .12, -.05, 0, 0, -.25], 3)); g.computeVertexNormals(); return g; })(), new THREE.MeshBasicMaterial({ color: '#16161a', side: THREE.DoubleSide }), 26); birdM.frustumCulled = false; scene.add(birdM);
+for (let i = 0; i < 120; i++) walkers.push({ who: i, on: false, x: 0, z: 0, y: 0, sp: rnd(.95, 1.4), ph: Math.random() });
+const birdM = new THREE.InstancedMesh((() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .25, 0, 0, -.25, .6, .12, -.05, 0, 0, .25, -.6, .12, -.05, 0, 0, -.25], 3)); g.computeVertexNormals(); return g; })(), patch(new THREE.MeshBasicMaterial({ color: '#16161a', side: THREE.DoubleSide }), { key: 'bird', basic: true }), 26); birdM.frustumCulled = false; scene.add(birdM);
 for (let i = 0; i < 26; i++) birds.push({ a: rnd(6.28), r: rnd(12, 60), h: rnd(16, 34), s: rnd(.15, .35), p: rnd(9) });
 function stepLife(dt, P, t) {
-  const c = [0, 0];
   for (const p of walkers) {
-    let far = p.on ? Math.hypot(p.x - P.x, p.z - P.z) : 999; if (far > 135) { p.on = false; const a = rnd(6.283), r = rnd(p.init ? 80 : 8, 125), x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; p.init = 1; if (Math.random() < .5 && areaAt(x, z) === 2) { p.on = true; p.e = null; p.x = x; p.z = z; p.yaw = rnd(6.28); } else { const R = nearRoad(x, z, 0, 5, 0); if (R && !elevated(R.e) && !R.e.br && R.e.len > 12) { p.on = true; p.e = R.e; p.d = pick([1, -1]); p.side = pick([1, -1]); p.s = R.s; p.dod = 0; } } if (!p.on) continue; }
+    let far = p.on ? Math.hypot(p.x - P.x, p.z - P.z) : 999; if (far > 135) { p.on = false; const a = rnd(6.283), r = rnd(p.init ? 80 : 8, 125), x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; p.init = 1; if (Math.random() < .5 && areaAt(x, z) === 2) { p.on = true; p.e = null; p.x = x; p.z = z; p.yaw = rnd(6.28); } else { const R = nearRoad(x, z, 0, 5, 0); if (R && !elevated(R.e) && !R.e.br && R.e.len > 12) { p.on = true; p.e = R.e; p.d = pick([1, -1]); p.side = R.e.ow && R.e.c <= 2 ? -1 : pick([1, -1]); p.s = R.s; p.dod = 0; } } if (!p.on) continue; }
     if (p.e) { p.s += p.d * p.sp * dt; if (p.s < 1 || p.s > p.e.len - 1) { p.d *= -1; p.s = clamp(p.s, 1, p.e.len - 1); } along(p.e, p.s, _o); const near = Math.hypot(p.x - P.x, p.z - P.z) < 3.2 + P.sp * .15; p.dod = lerp(p.dod || 0, near ? .9 : 0, dt * (near ? 9 : 1.5)); const o = p.side * (p.e.w / 2 + (p.e.c < 3 ? 1 : .35) + p.dod); p.x = _o.x - _o.dz * o; p.z = _o.z + _o.dx * o; p.yaw = Math.atan2(_o.dx * p.d, _o.dz * p.d); }
     else { p.x += Math.sin(p.yaw) * p.sp * dt * .7; p.z += Math.cos(p.yaw) * p.sp * dt * .7; if (Math.random() < dt && areaAt(p.x + Math.sin(p.yaw) * 5, p.z + Math.cos(p.yaw) * 5) !== 2) p.yaw += Math.PI; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz); if (d < 3) { p.x += dx / d * dt * 5; p.z += dz / d * dt * 5; } }
     if (p.e && !(p.ck > t)) { p.ck = t + .4; p.sunk = decksAt(p.x, p.z).some(d => d.d < d.hw + .5 && d.h > .15 && d.h < 2.3); } if (p.e && p.sunk) continue; /* not inside a flyover ramp */
-    const m = WM[p.w], i = c[p.w]++; if (i >= 60) continue; _E.set(0, p.yaw, 0); m.setMatrixAt(i, _M.compose(_P.set(p.x, 0, p.z), _Q.setFromEuler(_E), _S.setScalar(.95 + p.sp * .06))); m.setColorAt(i, p.col);
+    p.y = lerp(p.y, p.e && p.e.c < 3 ? groundH(p.x, p.z) : 0, Math.min(1, dt * 10)); p.ph = (p.ph + p.sp * dt / 1.33) % 1; { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < viewR * .3) People.walk(p, _M.compose(_P.set(p.x, p.y, p.z), _Q.setFromEuler(_E.set(0, p.yaw, 0)), _S.setScalar(.92 + p.who % 9 * .013)), d); }
   }
-  WM.forEach((m, i) => { m.count = Math.min(60, c[i]); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; });
-  let n = 0; for (const q of cows) { if (!q.on || Math.hypot(q.x - P.x, q.z - P.z) > 260) { q.on = false; if (Math.random() < dt * .8) { const a = rnd(6.28), r = rnd(110, 240), R = nearRoad(P.x + Math.sin(a) * r, P.z + Math.cos(a) * r, 0, 4, 0); if (R && R.e.c > 1 && !R.e.br && !R.e.fly && R.e.len > 25) { along(R.e, R.s, _o); const s = pick([1, -1]), o = R.e.w / 2 - .5; q.x = _o.x - _o.dz * o * s; q.z = _o.z + _o.dx * o * s; q.yaw = Math.atan2(_o.dx, _o.dz) + rnd(-.5, .5); q.fx = Math.sin(q.yaw); q.fz = Math.cos(q.yaw); q.on = true; } } if (!q.on) continue; } _E.set(0, q.yaw + Math.sin(t * .4 + q.x) * .06, 0); cowM.setMatrixAt(n, _M.compose(_P.set(q.x, 0, q.z), _Q.setFromEuler(_E), _S.set(1, 1, 1))); cowM.setColorAt(n++, q.col); }
-  cowM.count = n; cowM.instanceMatrix.needsUpdate = cowM.instanceColor.needsUpdate = true;
-  const nt = TIMES[timeName].n === 1; birdM.visible = !nt; birds.forEach((b, i) => { b.a += b.s * dt; const f = Math.sin(t * 9 + b.p); _E.set(0, b.a + Math.PI / 2, .25); birdM.setMatrixAt(i, _M.compose(_P.set(P.x + 40 + Math.sin(b.a) * b.r, b.h + Math.sin(t + b.p), P.z - 40 + Math.cos(b.a) * b.r), _Q.setFromEuler(_E), _S.set(1, f * 2.4, 1))); }); birdM.instanceMatrix.needsUpdate = true;
+  People.end();
+  const nt = timeName === 'Night'; birdM.visible = !nt; birds.forEach((b, i) => { b.a += b.s * dt; const f = Math.sin(t * 9 + b.p); _E.set(0, b.a + Math.PI / 2, .25); birdM.setMatrixAt(i, _M.compose(_P.set(P.x + 40 + Math.sin(b.a) * b.r, b.h + Math.sin(t + b.p), P.z - 40 + Math.cos(b.a) * b.r), _Q.setFromEuler(_E), _S.set(1, f * 2.4, 1))); }); birdM.instanceMatrix.needsUpdate = true;
 }
 /* MRTS train, up and down the raised line */
-const train = (() => { const cs = []; for (let i = 0; i < 6; i++) { const m = new Maker(); m.box(2.9, 2.5, 19, 0, 2, 0, i % 5 ? '#e9e2cc' : '#f0c21c'); m.box(2.94, .8, 17.6, 0, 2.3, 0, '#1e2a33', .5); m.box(2.95, .35, 19.02, 0, 1.2, 0, '#7a2030'); m.box(2.6, .3, 18.6, 0, 3.35, 0, '#b8b6ac'); m.box(2.3, .6, 17, 0, .5, 0, '#26262a'); const o = m.mesh(); scene.add(o); cs.push(o); } return { cs, s: 2500, d: 1, v: 15 }; })();
+const train = (() => { const cs = []; for (let i = 0; i < 6; i++) { const m = new Maker(); m.box(2.9, 2.5, 19, 0, 2, 0, i % 5 ? '#cfc6ae' : '#c9a024'); for (let w = 0; w < 9; w++) m.box(2.94, .78, 1.25, 0, 2.35, -8 + w * 2, '#141b20', .5); m.box(2.95, .35, 19.02, 0, 1.2, 0, '#7a2030'); m.box(2.6, .3, 18.6, 0, 3.35, 0, '#b8b6ac'); m.box(2.3, .6, 17, 0, .5, 0, '#26262a'); const o = m.mesh(); scene.add(o); cs.push(o); } return { cs, s: 2500, d: 1, v: 15 }; })();
 function stepTrain(dt) { train.s += train.d * train.v * dt; if (train.s > MRTS.len - 150) train.d = -1; if (train.s < 150) train.d = 1; train.cs.forEach((c, i) => { along(MRTS, train.s - i * 19.8, _o); const o = 2.1; c.position.set(_o.x - _o.dz * o, _o.y, _o.z + _o.dx * o); c.rotation.y = Math.atan2(_o.dx, _o.dz); }); }
 
 /* ---------- sound, all generated in the browser ---------- */

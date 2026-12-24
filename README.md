@@ -1,5 +1,5 @@
 # Chennai street ride
 
-Ride the real streets of Chennai in the browser. Play: https://zaid-hi.github.io/chennai-ride/
+Ride the real street map of Chennai in the browser. Play: https://zaid-hi.github.io/chennai-ride/
 
-Map data (c) OpenStreetMap contributors and Overture Maps Foundation, available under the Open Database License (ODbL). Street photos are shown live from Google Street View and are not stored here.
+Map data (c) OpenStreetMap contributors and Overture Maps Foundation, available under the Open Database License (ODbL). 3D model, texture and code credits are in [credits.html](credits.html).
