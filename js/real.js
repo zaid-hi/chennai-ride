@@ -5,7 +5,7 @@ const EMBED = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|.+\.git
 const latlon = (x, z) => (LAT0 - z / KY).toFixed(6) + ',' + (LON0 + x / KX).toFixed(6);
 const Real = { on: false, v: 0, d: 0, path: [], shots: [], want: 0, px: NaN, pz: NaN, lean: 0, held: {}, tap: {} };
 {
-  const GAP = 12, AHEAD = 5, LOADING = 4, SETTLE = 2500, VMAX = 11.5, box = document.getElementById('photos'), o = {}, q = {};
+  const GAP = 12, PHONE = matchMedia("(pointer:coarse)").matches, AHEAD = PHONE ? 5 : 7, LOADING = PHONE ? 4 : 6, SETTLE = 4200, FIRST = 2500, VMAX = 11.5, box = document.getElementById('photos'), o = {}, q = {};
   const compass = (dx, dz) => (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, diff = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
   const nameOf = e => { const n = e.nm >= 0 ? e.nm : INFN[e.i]; return n >= 0 ? CITY.names[n][0] : ''; };
 
@@ -28,9 +28,9 @@ const Real = { on: false, v: 0, d: 0, path: [], shots: [], want: 0, px: NaN, pz:
 
   function drop(s) { s.dead = true; clearTimeout(s.t); s.f.remove(); }
   function add(D) {
-    const p = pose(D, {}), h = headAt(D), f = document.createElement('iframe'), s = { D, h, f, ready: false }; f.title = 'Google Street View'; f.tabIndex = -1;
+    const p = pose(D, {}), h = headAt(D), f = document.createElement('iframe'), s = { D, h, f, ready: false }, first = !Real.shots.length; f.title = 'Google Street View'; f.tabIndex = -1;
     f.src = `https://maps.google.com/maps?layer=c&cbll=${latlon(p.x, p.z)}&cbp=12,${Math.round(h) % 360},0,0,0&output=svembed`;
-    const ok = () => { s.ready = true; }; f.onload = () => { clearTimeout(s.t); s.t = setTimeout(ok, SETTLE); }; s.t = setTimeout(ok, 12000);
+    const ok = () => { s.ready = true; }; f.onload = () => { clearTimeout(s.t); s.t = setTimeout(ok, first ? FIRST : SETTLE); }; s.t = setTimeout(ok, 12000);
     f.style.zIndex = 100000 - Math.round(D); box.append(f); Real.shots.push(s);
   }
   function reset() {
@@ -55,7 +55,7 @@ const Real = { on: false, v: 0, d: 0, path: [], shots: [], want: 0, px: NaN, pz:
     const dv = want - Real.v; Real.v += clamp(dv, -(stop ? 11 : 7) * dt, 4.2 * dt); if (Real.v < .02) Real.v = 0; Real.d = Math.min(Real.d + Real.v * dt, Math.max(lim, Real.d));
     place(); thr = clamp(dv, -1, 1);
     /* queue the photos ahead */
-    extend(Real.d + 90); const lastD = S.length ? S[S.length - 1].D : null; if (lastD === null) add(Real.d); else if (!menu && S.filter(s => !s.ready).length < LOADING && lastD < Real.d + GAP * AHEAD) add(lastD + GAP);
+    extend(Real.d + 110); const lastD = S.length ? S[S.length - 1].D : null; if (lastD === null) add(Real.d); else if (!menu && S.filter(s => !s.ready).length < LOADING && lastD < Real.d + GAP * AHEAD) add(lastD + GAP);
     if (cur) {
       $('wait').hidden = true;
       for (const s of S) if (s !== cur && s.D < cur.D && !s.out) { s.out = true; s.f.style.opacity = 0; s.kill = .32; }
