@@ -162,23 +162,10 @@ let toastT = 0; function toast(s) { $('toast').textContent = s; $('toast').class
 let cardT = 0, sign = '', bellT = 0;
 function hud(dt) {
   $('kmh').textContent = Math.round(Math.abs(P.sp) * 3.6); if ((toastT -= dt) < 0) $('toast').className = ''; if ((cardT -= dt) < 0) $('card').className = '';
-  hudT -= dt; if (hudT > 0) return; hudT = .25; mini(); stepPhoto(.25); const s = streetAt(P.x, P.z, P.y); if (sign !== s.en + s.sub) { sign = s.en + s.sub; $('sta').textContent = s.ta; $('sen').textContent = s.en; $('hood').textContent = s.sub + ', Chennai'; }
+  hudT -= dt; if (hudT > 0) return; hudT = .25; mini(); const s = streetAt(P.x, P.z, P.y); if (sign !== s.en + s.sub) { sign = s.en + s.sub; $('sta').textContent = s.ta; $('sen').textContent = s.en; $('hood').textContent = s.sub + ', Chennai'; }
   for (const l of LM) { const d = Math.hypot(l.x - P.x, l.z - P.z); if (d < l.r && !found.has(l.n)) { found.add(l.n); store.set('found', [...found]); $('cta').textContent = l.ta; $('cen').textContent = l.n; $('cfa').textContent = l.f; $('cnt').textContent = found.size + ' of ' + LM.length + ' landmarks found'; $('card').className = 'on'; cardT = 7; Snd.bell(); setTimeout(() => Snd.bell(), 500); break; } }
 }
 let hudT = 0;
-/* Real street: Google Street View beside the game, following the rider. claude.ai blocks other sites inside a page, so there the button opens Google Maps in a new tab. */
-const EMBED = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|.+\.github\.io)$/.test(location.hostname); let photoOn = false, shot = null, nextShot = null, shotT = 0, inPhoto = false;
-const latlon = (x, z) => (LAT0 - z / KY).toFixed(6) + ',' + (LON0 + x / KX).toFixed(6);
-const mapUrl = () => `https://www.google.com/maps/@?api=1&map_action=map&center=${encodeURIComponent(latlon(P.x, P.z))}&zoom=19&basemap=satellite`;
-function setPhoto(on, save) { photoOn = on && EMBED; if (save) store.set('photo', photoOn); document.body.classList.toggle('photo', photoOn); $('photo').hidden = !photoOn; $('real').textContent = !EMBED ? 'See on Google Maps' : photoOn ? 'Hide real street' : 'Real street'; if (!photoOn) { $('shots').replaceChildren(); shot = nextShot = null; } shotT = 0; size(); }
-function stepPhoto(dt) {
-  if (!photoOn) return; shotT -= dt; if (document.activeElement && document.activeElement.tagName === 'IFRAME') { if (inPhoto) return; document.activeElement.blur(); window.focus(); }
-  if (nextShot || shotT > 0) return; const lead = clamp(P.sp, 0, 20) * 1.5, x = P.x + P.fx * lead, z = P.z + P.fz * lead, h = (540 - P.yaw * 180 / Math.PI) % 360, turn = shot ? Math.abs(((h - shot.h) % 360 + 540) % 360 - 180) : 999;
-  if (shot && Math.hypot(x - shot.x, z - shot.z) < 25 && turn < 35) return;
-  const f = document.createElement('iframe'), me = { f, x, z, h }; f.title = 'Google Street View'; f.src = `https://maps.google.com/maps?layer=c&cbll=${latlon(x, z)}&cbp=12,${Math.round((h + 360) % 360)},0,0,0&output=svembed`; nextShot = me; shotT = 3.5;
-  const done = () => { if (nextShot !== me) return; nextShot = null; f.className = 'on'; const old = shot; shot = me; if (old) setTimeout(() => old.f.remove(), 450); };
-  f.onload = () => setTimeout(done, 1300); setTimeout(() => { if (nextShot === me) { nextShot = null; f.remove(); shotT = 6; } }, 15000); $('shots').append(f);
-}
 function show(id) { for (const s of ['start', 'pause', 'mapv']) $(s).hidden = s !== id; $('hud').hidden = !!id && id !== 'mapv'; mode = id === 'start' ? 'menu' : id ? 'pause' : 'ride'; P.live = mode === 'ride'; if (id === 'mapv') { openMap(); list(); $('mapx').focus(); } if (id === 'pause') { syncPause(); $('resume').focus(); } for (const k in keys) keys[k] = false; if (id) { cardT = toastT = 0; $('card').className = $('toast').className = ''; } }
 const radios = (id, name, items, cur, fn) => { $(id).innerHTML = items.map(o => `<label><input type="radio" name="${name}" value="${o.v}" id="${name}-${o.v}" ${o.v === cur ? 'checked' : ''}><span>${o.h}</span></label>`).join(''); $(id).onchange = e => fn(e.target.value); };
 const saveOpt = () => store.set('opt', opt);
@@ -188,26 +175,30 @@ function pickTime(t) { opt.time = t; saveOpt(); setTime(t); } function pickRain(
 function syncPause() { radios('ptime', 'ptime', times, opt.time, pickTime); $('prain').checked = rainOn; $('psound').checked = Snd.on; $('ptraf').value = density; radios('pride', 'pride', Object.keys(RIDES).map(k => ({ v: k, h: RIDES[k].n })), P.kind, k => { opt.ride = k; saveOpt(); setRide(k); }); }
 function list() { $('lms').innerHTML = LM.map((l, i) => `<li><button data-i="${i}" class="${found.has(l.n) ? 'f' : ''}"><b>${esc(l.n)}</b><span lang="ta">${esc(l.ta)}</span></button></li>`).join(''); $('mcount').textContent = found.size + ' of ' + LM.length + ' found'; }
 $('lms').onclick = e => { const b = e.target.closest('button'); if (b) { const l = LM[b.dataset.i]; teleport(l.x, l.z); } };
-function begin() { if (!ready) return; Snd.start(); show(null); setPhoto(store.get('photo', true)); $('go').blur(); $('help').className = 'on'; setTimeout(() => $('help').className = '', 9000); }
+function begin() { if (!ready) return; Snd.start(); show(null); $('go').blur(); $('help').className = 'on'; setTimeout(() => $('help').className = '', 9000); }
 function nextTime() { const k = Object.keys(TIMES); pickTime(k[(k.indexOf(opt.time) + 1) % 4]); toast(opt.time); }
 function horn() { Snd.horn(P.kind); for (const c of cars) if (c.on) { const dx = c.x - P.x, dz = c.z - P.z, f = dx * P.fx + dz * P.fz; if (f > 0 && f < 32 && Math.abs(dx * P.fz - dz * P.fx) < 4 && c.fx * P.fx + c.fz * P.fz > .3) c.hurry = 3; } }
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (mode === 'menu') { if (k === 'Enter' && e.target.id !== 'go') begin(); return; }
   if (k === 'Escape' || k === 'KeyP') { show(mode === 'ride' ? 'pause' : null); e.preventDefault(); return; } if (k === 'KeyM') { show(mode === 'ride' ? 'mapv' : null); return; } if (mode !== 'ride') return;
-  if (/^(Arrow|Space)/.test(k)) e.preventDefault(); keys[k] = true; if (e.repeat) return;
-  if (k === 'KeyH') horn(); if (k === 'KeyG') $('real').click(); if (k === 'KeyV') { view = (view + 1) % 3; toast(['Behind', 'Rider’s eyes', 'From above'][view]); } if (k === 'KeyT') nextTime(); if (k === 'KeyR') { pickRain(!rainOn); toast(rainOn ? 'Rain' : 'Rain stopped'); } if (k === 'KeyF') rescue('Back on the road'); if (k === 'KeyN') { Snd.mute(!Snd.on); toast(Snd.on ? 'Sound on' : 'Sound off'); } if (k === 'KeyC') { cruise = !cruise; lead = null; toast(cruise ? 'Cruising. Sit back and look around.' : 'Cruise off'); }
+  if (/^(Arrow|Space)/.test(k)) e.preventDefault(); keys[k] = true; if (e.repeat) return; Real.tap[k] = true;
+  if (k === 'KeyH') horn(); if (k === 'KeyG') { if (EMBED) $('look').click(); return; } if (Real.on) { if (k === 'KeyH') horn(); if (k === 'KeyN') { Snd.mute(!Snd.on); toast(Snd.on ? 'Sound on' : 'Sound off'); } if (k === 'KeyC') { cruise = !cruise; toast(cruise ? 'Riding by itself' : 'You have the handlebars'); } return; } if (k === 'KeyV') { view = (view + 1) % 3; toast(['Behind', 'Rider’s eyes', 'From above'][view]); } if (k === 'KeyT') nextTime(); if (k === 'KeyR') { pickRain(!rainOn); toast(rainOn ? 'Rain' : 'Rain stopped'); } if (k === 'KeyF') rescue('Back on the road'); if (k === 'KeyN') { Snd.mute(!Snd.on); toast(Snd.on ? 'Sound on' : 'Sound off'); } if (k === 'KeyC') { cruise = !cruise; lead = null; toast(cruise ? 'Cruising. Sit back and look around.' : 'Cruise off'); }
 });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'ride') show('pause'); });
 { const v = $('view'); let d = null; v.onpointerdown = e => { d = [e.clientX, e.clientY]; v.setPointerCapture(e.pointerId); }; v.onpointermove = e => { if (!d || mode !== 'ride') return; orb.a -= (e.clientX - d[0]) * .006; orb.b = clamp(orb.b + (e.clientY - d[1]) * .004, -.3, 1.2); orb.t = 1.6; d = [e.clientX, e.clientY]; }; v.onpointerup = v.onpointercancel = () => d = null; v.addEventListener('wheel', e => { zoom = clamp(zoom * (1 + Math.sign(e.deltaY) * .08), .6, 2.6); }, { passive: true }); }
 for (const b of document.querySelectorAll('#touch button')) { const set = v => e => { e.preventDefault(); keys[b.dataset.k] = v; }; b.onpointerdown = set(true); b.onpointerup = b.onpointercancel = b.onpointerleave = set(false); b.oncontextmenu = e => e.preventDefault(); }
-$('real').onclick = e => { if (EMBED) { e.preventDefault(); setPhoto(!photoOn, true); } else $('real').href = mapUrl(); }; $('photo').onpointerenter = () => inPhoto = true; $('photo').onpointerleave = () => { inPhoto = false; if (document.activeElement.tagName === 'IFRAME') document.activeElement.blur(); window.focus(); }; $('go').onclick = begin; $('resume').onclick = () => show(null); $('pmap').onclick = () => show('mapv'); $('mapx').onclick = () => show(null); $('phome').onclick = () => { cruise = false; $('hud').hidden = true; setPhoto(false); startScreen(); show('start'); }; $('bmenu').onclick = () => show('pause'); $('bmap').onclick = () => show('mapv'); $('prain').onchange = e => pickRain(e.target.checked); $('psound').onchange = e => Snd.mute(e.target.checked); $('ptraf').oninput = e => { density = +e.target.value; store.set('density', density); let n = 0; for (const c of cars) if (c.on && ++n > cars.length * density) c.on = false; }; $('rain').onchange = e => pickRain(e.target.checked); addEventListener('resize', () => { if (!$('mapv').hidden) bigMap(); });
+$('look').onclick = () => { Real.set(!Real.on, true); radios('looks', 'look', LOOKS, Real.on ? 'real' : 'toon', v => Real.set(v === 'real', true)); };
+$('go').onclick = begin; $('resume').onclick = () => show(null); $('pmap').onclick = () => show('mapv'); $('mapx').onclick = () => show(null); $('phome').onclick = () => { cruise = false; $('hud').hidden = true; startScreen(); show('start'); }; $('bmenu').onclick = () => show('pause'); $('bmap').onclick = () => show('mapv'); $('prain').onchange = e => pickRain(e.target.checked); $('psound').onchange = e => Snd.mute(e.target.checked); $('ptraf').oninput = e => { density = +e.target.value; store.set('density', density); let n = 0; for (const c of cars) if (c.on && ++n > cars.length * density) c.on = false; }; $('rain').onchange = e => pickRain(e.target.checked); addEventListener('resize', () => { if (!$('mapv').hidden) bigMap(); });
+const LOOKS = [{ v: 'real', h: 'Real street' }, { v: 'toon', h: 'Cartoon' }];
 function startScreen() {
+  $('lookf').hidden = !EMBED; radios('looks', 'look', LOOKS, Real.on ? 'real' : 'toon', v => Real.set(v === 'real', true));
   radios('areas', 'area', STARTS.map(s => ({ v: s.id, h: `<b>${esc(s.n)}</b><i lang="ta">${esc(s.ta)}</i><small>${esc(s.d)}</small>` })), opt.area, gotoArea); radios('rides', 'ride', Object.keys(RIDES).map(k => ({ v: k, h: RIDES[k].n })), P.kind, k => { opt.ride = k; saveOpt(); setRide(k); }); radios('times', 'time', times, opt.time, pickTime); $('rain').checked = rainOn;
 }
 
 /* ---------- main loop ---------- */
 let ready = false, last = 0, slow = 0, frames = 0;
 function step(dt) {
+  if (Real.on) { if (mode !== 'pause') Real.step(dt, mode === 'menu'); if (mode === 'ride') hud(dt); Snd.tick(P, thr, 0); return; }
   tGame += dt; U.uT.value = tGame; stepSky(dt); if (mode === 'ride') { drive(dt); hud(dt); stepBoards(dt); } if (mode !== 'pause') { stepTraffic(dt, P); stepLife(dt, P, tGame); stepTrain(dt); }
   poseBody(dt); camera(dt); streamChunks(P.x + P.fx * 60, P.z + P.fz * 60, 5);
   const c = cam.position; sky.position.copy(c); baseGround.position.set(Math.round(c.x / 50) * 50, 0, Math.round(c.z / 50) * 50); baseGround.updateMatrix(); const f = 45, q = 95 * 2 / 2048 * 8, sx = Math.round((P.x + Math.sin(camYaw) * f) / q) * q, sz = Math.round((P.z + Math.cos(camYaw) * f) / q) * q; sun.target.position.set(sx, 0, sz); sun.position.copy(skyU.sunD.value).multiplyScalar(210).add(sun.target.position);
@@ -217,11 +208,11 @@ function step(dt) {
 }
 const beam = new THREE.Mesh(new THREE.ConeGeometry(16, 330, 12, 1, true).translate(0, -165, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff0c0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.set(...BEAM); scene.add(beam);
 function loop(t) {
-  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .05); step(dt); renderer.render(scene, cam);
+  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .05); step(dt); if (Real.on) return; renderer.render(scene, cam);
   if (raw > 0 && raw < .3) { slow = lerp(slow, raw, .02); if (++frames > 150 && slow > .027) { frames = 0; if (dpr > .75) { dpr = Math.max(.75, dpr * .8); renderer.setPixelRatio(dpr); size(); } else if (viewR > 520) viewR = 520; } }
 }
 (async () => {
   const bar = p => $('bar').style.width = p + '%'; bar(35); try { await Promise.race([Promise.all([document.fonts.load('700 40px "Anek Tamil"', 'டீ கடை'), document.fonts.load('800 40px "Anek Tamil"', 'TEA')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
-  paintSigns(renderer.capabilities.getMaxAnisotropy()); paintMap(); density = store.get('density', .85); rainOn = !!opt.rain; if (!TIMES[opt.time]) opt.time = 'Evening'; if (!RIDES[opt.ride]) opt.ride = 'bike'; if (!STARTS.some(s => s.id === opt.area)) opt.area = 'marina'; setTime(opt.time, true); setRide(opt.ride); bar(60); await new Promise(r => setTimeout(r, 20)); gotoArea(opt.area); startScreen(); bar(100); ready = true; $('go').disabled = false; $('go').textContent = 'Start riding'; $('load').hidden = true; requestAnimationFrame(t => { last = t; loop(t); });
+  paintSigns(renderer.capabilities.getMaxAnisotropy()); paintMap(); density = store.get('density', .85); rainOn = !!opt.rain; if (!TIMES[opt.time]) opt.time = 'Evening'; if (!RIDES[opt.ride]) opt.ride = 'bike'; if (!STARTS.some(s => s.id === opt.area)) opt.area = 'marina'; setTime(opt.time, true); setRide(opt.ride); bar(60); await new Promise(r => setTimeout(r, 20)); gotoArea(opt.area); if (EMBED && store.get('look', 'real') === 'real') Real.set(true); startScreen(); bar(100); ready = true; $('go').disabled = false; $('go').textContent = 'Start riding'; $('load').hidden = true; requestAnimationFrame(t => { last = t; loop(t); });
 })();
 window.GAME = { P, opt, step, cars, renderer, cam, scene, show, begin, teleport, dropAt, keys, setView: v => view = v, cruise: v => { cruise = v; lead = null; }, chunks, info: () => ({ ...renderer.info.render, slow, dpr }) };
