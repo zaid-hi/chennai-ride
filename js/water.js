@@ -12,8 +12,8 @@ const WLIB = `uniform sampler2D tWv,uRT,tS0,tS1,tShore;uniform mat4 uRM;uniform 
 vec2 wv(vec2 q,float s,vec2 d){return texture2D(tWv,q/s+d*uT).rg*2.-1.;}
 vec2 wv2(vec2 q,float s,vec2 d){mat2 m=mat2(.77,.64,-.64,.77);return (texture2D(tWv,m*q/s+d*uT).rg*2.-1.)*m;}
 vec3 skyT(sampler2D t,float o,vec3 v,float l){float u=atan(v.z,v.x)/6.28318531+.5+o;vec2 p=vec2(u,(.5-asin(clamp(v.y,.004,1.))/3.14159265)/.53);vec3 e=pow(textureLod(t,p,l).rgb,vec3(2.2));return e/max(1.-e,.09);}
-vec3 skyR(vec3 v,float l){vec3 c=mix(skyT(tS0,uSk.x,v,l)*uSk.z,skyT(tS1,uSk.y,v,l)*uSk.w,uSkK);float q=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(q)*vec3(.72,1.,1.32)*1.32+vec3(.09,.17,.29)*(1.-uNight),.62*(1.-uNight));
- vec3 h=mix(uFogC,uFogS,pow(max(dot(v,uSunD),0.),4.)*.75);return mix(c,h,max(exp(-v.y*15.)*.93,exp(-v.y*3.6)*.45*(1.-uNight)));}
+vec3 skyR(vec3 v,float l){vec3 c=mix(skyT(tS0,uSk.x,v,l)*uSk.z,skyT(tS1,uSk.y,v,l)*uSk.w,uSkK);float q=dot(c,vec3(.3,.6,.1)),w=smoothstep(.02,.32,(c.b-c.r)/max(c.b,.01));c=mix(c*1.12,vec3(q)*vec3(.48,.93,1.62)*1.1+vec3(.0,.05,.16),w*.8*(1.-uNight));
+ vec3 h=mix(uFogC,uFogS,pow(max(dot(v,uSunD),0.),4.)*.75);return mix(c,h,max(exp(-v.y*22.)*.93,exp(-v.y*5.)*.42*(1.-uNight)));}
 /* what a flat wet surface shows. V points to the eye, sl is the slope of the ripples */
 vec3 refl(vec3 p,vec3 V,vec2 sl,float l){vec3 n=normalize(vec3(-sl.x,1.,-sl.y)),r=reflect(-V,n);r.y=max(abs(r.y),.012);r=normalize(r);vec3 c=skyR(r,l+1.);
  if(uRY.y>.5&&abs(p.y-uRY.x)<.25){vec4 q=uRM*vec4(p.x,uRY.x,p.z,1.);vec2 h=normalize(V.xz+1e-5),u=q.xy/q.w+vec2(dot(sl,vec2(-h.y,h.x))*(V.y*1.1+.08),dot(sl,h))*.95;

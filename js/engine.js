@@ -101,7 +101,7 @@ function patch(mat, o = {}) {
         vWP=(modelMatrix*wq).xyz;vWN=mat3(modelMatrix)*wnn;`);
     s.fragmentShader = `uniform float uPost,uT,uNight,uWet,uHead;uniform vec3 uHP,uHD,uSky;varying vec3 vWP;varying vec3 vWN;${tx.map(k => `uniform sampler2DArray t${k};`).join('')}${HASH}${HAZE}
       vec3 headL(vec3 p){vec3 d=p-uHP;float l=length(d);float c=dot(d/l,uHD);return vec3(1.,.9,.72)*uHead*pow(smoothstep(.72,1.,c),2.2)*2.1/(1.+l*l*.004)*smoothstep(80.,20.,l);}
-      vec3 streetL(vec3 p,vec3 n){return vec3(1.,.6,.29)*smoothstep(.45,1.,uNight)*(.05+.2*exp(-max(p.y,0.)*.16)*(.35+.65*ns(p.xz*.045)))*(.7+.3*n.y);}
+      vec3 streetL(vec3 p,vec3 n){return vec3(.98,.77,.53)*smoothstep(.45,1.,uNight)*(.05+.2*exp(-max(p.y,0.)*.16)*(.35+.65*ns(p.xz*.045)))*(.7+.3*n.y);}
       ` + (o.fhead || '') + '\n' + s.fragmentShader
       .replace('#include <color_fragment>', (o.nocol ? '' : '#include <color_fragment>') + '\nfloat pR=.9,pM=0.,pA=1.;vec3 wn=normalize(vWN);\n' + (o.frag || ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=pM;')
@@ -204,8 +204,8 @@ const Post = (() => {
   const aiM = mk(`varying vec2 v;uniform mat4 uCM;uniform vec4 uSun,uL[8];uniform vec3 uSunD,uSC,uHP,uHD;uniform float uHead,uMist,uLm;${DEPTH}
   void main(){vec3 e=vec3((v*2.-1.)*P.xy,-1.);float el=length(e),far=z(v)*el;vec3 rd=mat3(uCM)*(e/el),ro=uCM[3].xyz,o=vec3(0.);float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
    if(uSun.z>0.){float k=pow(max(dot(rd,uSunD),0.),uSun.w);if(k>.004){vec2 st=(uSun.xy-v)/22.;float s=0.,w=1.,t=0.;for(int i=0;i<22;i++){vec2 u=v+st*(float(i)+g);s+=smoothstep(900.,2500.,z(clamp(u,.001,.999)))*w;t+=w;w*=.955;}o+=uSC*uSun.z*k*s/t;}}
-   if(uHead>.01){float f=min(far,34.),d=f/9.,s=0.;for(int i=0;i<9;i++){vec3 q=ro+rd*d*(float(i)+g)-uHP;float l=length(q),c=dot(q/l,uHD);s+=smoothstep(.9,.995,c)/(1.+l*l*.02);}o+=vec3(1.,.9,.72)*uHead*uMist*s*d*.55;}
-   if(uLm>.01)for(int i=0;i<8;i++){vec4 L=uL[i];if(L.w<=0.)continue;float t=clamp(dot(L.xyz-ro,rd),0.,far);vec3 q=ro+rd*t-L.xyz;float l=length(q)+.05;o+=vec3(1.,.62,.3)*uLm*L.w*uMist*smoothstep(.25,.98,-q.y/l)/(1.+l*l*.11)*2.6;}
+   if(uHead>.01){float f=min(far,34.),d=f/9.,s=0.;for(int i=0;i<9;i++){vec3 q=ro+rd*d*(float(i)+g)-uHP;float l=length(q),c=dot(q/l,uHD);s+=smoothstep(.9,.995,c)/(1.+l*l*.02);}o+=vec3(1.,.9,.72)*uHead*uMist*s*d*mix(.55,.2,clamp(uMist*14.-.25,0.,1.));}
+   if(uLm>.01)for(int i=0;i<8;i++){vec4 L=uL[i];if(L.w<=0.)continue;float t=clamp(dot(L.xyz-ro,rd),0.,far);vec3 q=ro+rd*t-L.xyz;float l=length(q)+.05;o+=vec3(1.,.8,.56)*uLm*L.w*uMist*smoothstep(.25,.98,-q.y/l)/(1.+l*l*.11)*2.6;}
    gl_FragColor=vec4(o,1.);}`, aiU); let lampT = 0;
   function airSet() {
     const s = U.uSunD.value, day = 1 - Math.min(1, U.uNight.value * 1.6), low = smooth(.72, .3, s.y), wetA = U.uWet.value; aiU.uCM.value.copy(cam.matrixWorld); const e = _air.copy(s).transformDirection(cam.matrixWorldInverse); const front = e.z < -.05; if (front) { const t = P.value; aiU.uSun.value.x = e.x / -e.z / t.x * .5 + .5; aiU.uSun.value.y = e.y / -e.z / t.y * .5 + .5; }
