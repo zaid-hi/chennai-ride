@@ -205,7 +205,7 @@ const Post = (() => {
   void main(){vec3 e=vec3((v*2.-1.)*P.xy,-1.);float el=length(e),far=z(v)*el;vec3 rd=mat3(uCM)*(e/el),ro=uCM[3].xyz,o=vec3(0.);float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
    if(uSun.z>0.){float k=pow(max(dot(rd,uSunD),0.),uSun.w);if(k>.004){vec2 st=(uSun.xy-v)/22.;float s=0.,w=1.,t=0.;for(int i=0;i<22;i++){vec2 u=v+st*(float(i)+g);s+=smoothstep(900.,2500.,z(clamp(u,.001,.999)))*w;t+=w;w*=.955;}o+=uSC*uSun.z*k*s/t;}}
    if(uHead>.01){float f=min(far,34.),d=f/9.,s=0.;for(int i=0;i<9;i++){vec3 q=ro+rd*d*(float(i)+g)-uHP;float l=length(q),c=dot(q/l,uHD);s+=smoothstep(.9,.995,c)/(1.+l*l*.02);}o+=vec3(1.,.9,.72)*uHead*uMist*s*d*mix(.55,.2,clamp(uMist*14.-.25,0.,1.));}
-   if(uLm>.01)for(int i=0;i<8;i++){vec4 L=uL[i];if(L.w<=0.)continue;float t=clamp(dot(L.xyz-ro,rd),0.,far);vec3 q=ro+rd*t-L.xyz;float l=length(q)+.05;o+=vec3(1.,.8,.56)*uLm*L.w*uMist*smoothstep(.25,.98,-q.y/l)/(1.+l*l*.11)*2.6;}
+   if(uLm>.01)for(int i=0;i<8;i++){vec4 L=uL[i];if(L.w<=0.)continue;float t=clamp(dot(L.xyz-ro,rd),0.,far);vec3 q=ro+rd*t-L.xyz;float l=length(q)+.05;o+=vec3(1.,.8,.56)*uLm*L.w*uMist*smoothstep(.25,.98,-q.y/l)/(1.+l*l*.11)*2.6*smoothstep(1.,12.,t);}
    gl_FragColor=vec4(o,1.);}`, aiU); let lampT = 0;
   function airSet() {
     const s = U.uSunD.value, day = 1 - Math.min(1, U.uNight.value * 1.6), low = smooth(.72, .3, s.y), wetA = U.uWet.value; aiU.uCM.value.copy(cam.matrixWorld); const e = _air.copy(s).transformDirection(cam.matrixWorldInverse); const front = e.z < -.05; if (front) { const t = P.value; aiU.uSun.value.x = e.x / -e.z / t.x * .5 + .5; aiU.uSun.value.y = e.y / -e.z / t.y * .5 + .5; }
@@ -225,7 +225,7 @@ const Post = (() => {
   const run = (m, t) => { q.material = m; renderer.setRenderTarget(t); renderer.render(qs, oc); };
   return {
     size(w, h) {
-      for (const t of [main, ao1, ao2, bl, air]) if (t) t.dispose(); main = null; Mirror.size(w, h); if (!Q.post) return; w = Math.max(2, w | 0); h = Math.max(2, h | 0);
+      for (const t of [main, ao1, ao2, bl, air]) if (t) t.dispose(); main = null; if (typeof Mirror !== "undefined") Mirror.size(w, h); if (!Q.post) return; w = Math.max(2, w | 0); h = Math.max(2, h | 0);
       main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: Q.msaa, stencilBuffer: true, resolveDepthBuffer: false, resolveStencilBuffer: false, generateMipmaps: false });
       const o = { depthBuffer: false, generateMipmaps: false }, W = Math.ceil(w / 2), H = Math.ceil(h / 2); ao1 = new THREE.WebGLRenderTarget(W, H, o); ao2 = new THREE.WebGLRenderTarget(W, H, o); bl = new THREE.WebGLRenderTarget(Math.ceil(w / 4), Math.ceil(h / 4), { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); air = new THREE.WebGLRenderTarget(Math.ceil(w / 4), Math.ceil(h / 4), { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false });
       R.value.set(1 / w, 1 / h); aoM.defines.N = Q.ao || 8; aoM.needsUpdate = true; if (Q.ao) fiM.defines.AO = 1; else delete fiM.defines.AO; fiM.needsUpdate = true;

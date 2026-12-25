@@ -141,6 +141,7 @@ function streetAt(x, z, y = 0) {
 }
 /* lands exactly where you clicked. Inside a building or deep water it takes the nearest clear ground */
 function putAt(x, z) {
+  noCard();
   streamChunks(x, z, 600); const D = decksAt(x, z).filter(d => d.d < d.hw - .5).sort((a, b) => b.h - a.h)[0]; let y = D ? D.h : 0; if (!D || y < .3) { y = 0; const q = nearestClear(x, z); if (q) [x, z] = q; }
   P.x = x; P.z = z; P.y = floorAt(x, z, y); P.sp = P.vy = P.slide = P.th = P.br = P.steer = P.lean = P.acc = 0; const r = nearRoad(x, z, P.y); if (r && r.out < 0) { let a = Math.atan2(r.dx, r.dz); if (!r.e.ow && Math.cos(a - P.yaw) < 0) a += Math.PI; P.yaw = P.dir = a; } P.fx = Math.sin(P.yaw); P.fz = Math.cos(P.yaw); lead = null; P.ck = 1; safe = [x, z, P.yaw]; for (const c of cars) if (Math.hypot(c.x - x, c.z - z) < 14) c.on = false;
 }
@@ -164,6 +165,7 @@ function stepBoards(dt) {
 /* ---------- screens ---------- */
 let toastT = 0; function toast(s) { $('toast').textContent = s; $('toast').className = 'on'; toastT = 2.6; }
 let cardT = 0, sign = '', bellT = 0;
+const noCard = () => { cardT = 0; $('card').className = ''; };
 function hud(dt) {
   $('kmh').textContent = Math.round(Math.abs(P.sp) * 3.6); if ((toastT -= dt) < 0) $('toast').className = ''; if ((cardT -= dt) < 0) $('card').className = '';
   hudT -= dt; if (hudT > 0) return; hudT = .25; mini(); const s = streetAt(P.x, P.z, P.y); if (sign !== s.en + s.sub) { sign = s.en + s.sub; $('sta').textContent = s.ta; $('sen').textContent = s.en; $('hood').textContent = s.sub + ', Chennai'; }
@@ -173,7 +175,7 @@ let hudT = 0;
 function show(id) { for (const s of ['start', 'pause', 'mapv']) $(s).hidden = s !== id; $('hud').hidden = !!id && id !== 'mapv'; mode = id === 'start' ? 'menu' : id ? 'pause' : 'ride'; P.live = mode === 'ride'; if (!id) padSize(); if (id === 'mapv') { openMap(); list(); $('mapx').focus(); } if (id === 'pause') { syncPause(); $('resume').focus(); } for (const k in keys) keys[k] = false; if (id) { cardT = toastT = 0; $('card').className = $('toast').className = ''; } }
 const radios = (id, name, items, cur, fn) => { $(id).innerHTML = items.map(o => `<label><input type="radio" name="${name}" value="${o.v}" id="${name}-${o.v}" ${o.v === cur ? 'checked' : ''}><span>${o.h}</span></label>`).join(''); $(id).onchange = e => fn(e.target.value); };
 const saveOpt = () => store.set('opt', opt);
-function gotoArea(id) { opt.area = id; saveOpt(); const s = STARTS.find(q => q.id === id), [x, z] = geo(...s.p); dropAt(x, z, s.h === 0 ? Math.PI : Math.PI - s.h); streamChunks(P.x, P.z, 1500); for (const c of cars) { c.on = false; if (Math.random() < density) spawnCar(c, P.x, P.z, true); } for (const w of walkers) { w.on = false; w.init = 0; } }
+function gotoArea(id) { noCard(); opt.area = id; saveOpt(); const s = STARTS.find(q => q.id === id), [x, z] = geo(...s.p); dropAt(x, z, s.h === 0 ? Math.PI : Math.PI - s.h); streamChunks(P.x, P.z, 1500); for (const c of cars) { c.on = false; if (Math.random() < density) spawnCar(c, P.x, P.z, true); } for (const w of walkers) { w.on = false; w.init = 0; } }
 const times = Object.keys(TIMES).map(t => ({ v: t, h: t }));
 function pickTime(t) { opt.time = t; saveOpt(); setTime(t); } function pickRain(r) { opt.rain = rainOn = r; saveOpt(); }
 const QN = ['Auto', 'High', 'Medium', 'Low'].map(v => ({ v, h: v }));
