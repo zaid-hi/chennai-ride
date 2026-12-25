@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<title>Chennai street ride</title>
+<meta property="og:title" content="Chennai street ride">
+<meta property="og:description" content="Ride a motorbike down the real streets of Chennai in your browser. No login.">
+<meta property="og:image" content="https://zaid-hi.github.io/chennai-ride/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="claude:search" content="A free-roam 3D driving game set on the real street map of Chennai, India. Pick an area, a motorbike, an auto rickshaw or a car, then ride through traffic past temples, beaches, flyovers and stations. Realistic streets with Tamil shop signs, day, evening, night and rain. Also known as a city driving simulator or open world bike game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffc400'/%3E%3Cpath d='M5 21V11q0-3 3-3h11l7 9v4z' fill='%2317150f'/%3E%3Ccircle cx='10' cy='23' r='3.5'/%3E%3Ccircle cx='23' cy='23' r='3.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Chennai streets"></canvas>
+<div id="fade"></div>
+
+<main id="start">
+  <h1><span lang="ta">சென்னை சவாரி</span>Chennai street ride</h1>
+  <p>Real streets, 12 km of them. Pick a spot and go anywhere.</p>
+  <fieldset><legend>Start in</legend><div id="areas" class="areas"></div></fieldset>
+  <fieldset><legend>Ride</legend><div id="rides" class="seg"></div></fieldset>
+  <fieldset><legend>Time</legend><div id="times" class="seg"></div><label class="chk"><input type="checkbox" id="rain"> Rain</label></fieldset>
+  <button id="go" class="go" disabled>Loading the city</button>
+  <div id="load"><i id="bar"></i></div>
+  <p class="cred">Best with a keyboard. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and <a href="https://overturemaps.org">Overture Maps</a>. <a href="credits.html">3D model credits</a>.</p>
+</main>
+
+<div id="hud" hidden>
+  <div class="board"><b id="sta" lang="ta"></b><strong id="sen"></strong><span id="hood"></span></div>
+  <div class="tools"><button id="bmap">Map</button><button id="bmenu">Menu</button></div>
+  <div class="speed"><b id="kmh">0</b><span>km/h</span></div>
+  <canvas id="mini" width="380" height="380" aria-label="Small map. Click a spot to go there." title="Click to jump there"></canvas>
+  <div id="touch"><button data-k="KeyA" aria-label="Left">◀</button><button data-k="KeyD" aria-label="Right">▶</button><button data-k="KeyS">Brake</button><button data-k="KeyW">Go</button></div>
+  <div id="help"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ride</span><span><kbd>Space</kbd> handbrake</span><span><kbd>H</kbd> horn</span><span><kbd>V</kbd> camera</span><span><kbd>C</kbd> cruise</span><span><kbd>M</kbd> map</span></div>
+</div>
+<div id="card" role="status"><b id="cta" lang="ta"></b><strong id="cen"></strong><span id="cfa"></span><small id="cnt"></small></div>
+<div id="toast" role="status"></div>
+
+<section id="pause" class="sheet" hidden>
+  <h2>Paused</h2>
+  <button id="resume" class="go">Keep riding</button>
+  <div class="two"><button id="pmap">Open map</button><button id="phome">Start screen</button></div>
+  <fieldset><legend>Ride</legend><div id="pride" class="seg"></div></fieldset>
+  <fieldset><legend>View</legend><div id="pview" class="seg"></div></fieldset>
+  <fieldset><legend>Time</legend><div id="ptime" class="seg"></div></fieldset>
+  <div class="row"><label class="chk"><input type="checkbox" id="prain"> Rain</label><label class="chk"><input type="checkbox" id="psound" checked> Sound</label><label class="chk"><input type="checkbox" id="pmove" checked> Camera movement</label></div>
+  <div class="row"><label class="chk"><input type="checkbox" id="pblur" checked> Motion blur</label></div>
+  <fieldset><legend>Picture quality</legend><div id="pqual" class="seg"></div></fieldset>
+  <label class="rng">Traffic <input type="range" id="ptraf" min="0" max="1" step=".05"></label>
+  <dl><dt>W A S D or arrows</dt><dd>Ride</dd><dt>Space</dt><dd>Handbrake</dd><dt>H</dt><dd>Horn, traffic moves over</dd><dt>V</dt><dd>Seat, behind or above</dd><dt>Q, E</dt><dd>Indicators</dd><dt>Drag, scroll</dt><dd>Look around, zoom</dd><dt>C</dt><dd>Cruise by itself</dd><dt>M</dt><dd>Map</dd><dt>T, R</dt><dd>Time of day, rain</dd><dt>F</dt><dd>Back to the road</dd><dt>N</dt><dd>Sound</dd></dl>
+</section>
+
+<section id="mapv" hidden>
+  <div class="mapbox"><canvas id="big" aria-label="Chennai map. Click a place to go there."></canvas><div id="tip" hidden></div><div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></div>
+  <aside><h2>Go anywhere</h2><p>Click any street to jump there. Scroll to zoom, drag to move. <span id="mcount"></span></p><ul id="lms"></ul><button id="mapx" class="go">Back to the ride</button></aside>
+</section>
+
+<script>/* a script that fails to arrive must say so, not hang */
+addEventListener('error', e => { if (e.target.tagName === 'SCRIPT' || !window.GAME && e.message) { const g = document.getElementById('go'); g.textContent = 'Could not load. Reload to try again'; document.getElementById('load').hidden = true; } }, true);</script>
+<script src="lib/three.js"></script>
+<script src="data/city.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/mats.js"></script>
+<script src="js/water.js"></script>
+<script src="js/world.js"></script>
+<script src="js/roam.js"></script>
+<script src="js/models.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/names.js"></script>
+<script src="js/cockpit.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
