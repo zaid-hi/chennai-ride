@@ -176,7 +176,7 @@ const SEE = { 'Napier Bridge': [1779, -3290], 'Chettinad Vidyashram': [180, 2262
 function visit(l) { const s = SEE[l.n] || [l.x, l.z]; teleport(s[0], s[1], s.length > 2 ? [s[2], s[3]] : [l.x, l.z]); }
 function teleport(x, z, to) {
   x = clamp(x, BX[0] + 60, BX[2] - 60); z = clamp(z, -BX[3] + 60, -BX[1] - 60); show(null); cruise = false; $('fade').className = 'on';
-  setTimeout(() => { putAt(x, z); if (to && Math.hypot(to[0] - P.x, to[1] - P.z) > 4) { P.yaw = P.dir = Math.atan2(to[0] - P.x, to[1] - P.z); P.fx = Math.sin(P.yaw); P.fz = Math.cos(P.yaw); safe = [P.x, P.z, P.yaw]; } camYaw = P.yaw; orb.a = orb.b = 0; hudT = 0; for (const c of cars) { c.on = false; if (Math.random() < density * Q.crowd) spawnCar(c, P.x, P.z, true); } $('fade').className = ''; toast(streetAt(P.x, P.z, P.y).en); }, 260);
+  setTimeout(() => { putAt(x, z); if (to && Math.hypot(to[0] - P.x, to[1] - P.z) > 4) { P.yaw = P.dir = Math.atan2(to[0] - P.x, to[1] - P.z); P.fx = Math.sin(P.yaw); P.fz = Math.cos(P.yaw); safe = [P.x, P.z, P.yaw]; } camYaw = P.yaw; orb.a = orb.b = 0; hudT = 0; fillTraffic(); $('fade').className = ''; toast(streetAt(P.x, P.z, P.y).en); }, 260);
 }
 
 /* street name boards on posts at the junctions around you. They turn to face you and skip the street you are on */
@@ -204,7 +204,7 @@ let hudT = 0;
 function show(id) { for (const s of ['start', 'pause', 'mapv']) $(s).hidden = s !== id; $('hud').hidden = !!id && id !== 'mapv'; mode = id === 'start' ? 'menu' : id ? 'pause' : 'ride'; P.live = mode === 'ride'; if (!id) padSize(); if (id === 'mapv') { openMap(); list(); $('mapx').focus(); } if (id === 'pause') { syncPause(); $('resume').focus(); } for (const k in keys) keys[k] = false; if (id) { cardT = toastT = 0; $('card').className = $('toast').className = ''; } }
 const radios = (id, name, items, cur, fn) => { $(id).innerHTML = items.map(o => `<label><input type="radio" name="${name}" value="${o.v}" id="${name}-${o.v}" ${o.v === cur ? 'checked' : ''}><span>${o.h}</span></label>`).join(''); $(id).onchange = e => fn(e.target.value); };
 const saveOpt = () => store.set('opt', opt);
-function gotoArea(id, ms = 1500) { noCard(); opt.area = id; saveOpt(); const s = STARTS.find(q => q.id === id), [x, z] = geo(...s.p); dropAt(x, z, s.h === 0 ? Math.PI : Math.PI - s.h); streamChunks(P.x, P.z, ms); for (const c of cars) { c.on = false; if (Math.random() < density * Q.crowd) spawnCar(c, P.x, P.z, true); } for (const w of walkers) { w.on = false; w.init = 0; } }
+function gotoArea(id, ms = 1500) { noCard(); opt.area = id; saveOpt(); const s = STARTS.find(q => q.id === id), [x, z] = geo(...s.p); dropAt(x, z, s.h === 0 ? Math.PI : Math.PI - s.h); streamChunks(P.x, P.z, ms); fillTraffic(); for (const w of walkers) { w.on = false; w.init = 0; } }
 const times = Object.keys(TIMES).map(t => ({ v: t, h: t }));
 function pickTime(t) { opt.time = t; saveOpt(); setTime(t); } function pickRain(r) { opt.rain = rainOn = r; saveOpt(); }
 const QN = ['Auto', 'High', 'Medium', 'Low'].map(v => ({ v, h: v }));

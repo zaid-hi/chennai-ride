@@ -241,7 +241,7 @@ const Ride = (() => {
     b.set(VIN); b.grid(16, 24, (u, v) => { const z = lerp(-.10, -.62, u), x = (v - .5) * 2, w = lerp(.085, .15, smooth(0, .5, u)); return [x * w, .868 - .03 * Math.sin(u * 2.2) - Math.pow(Math.abs(x), 3.4) * .06 - (u < .05 ? .02 : 0), z]; }, { face: V(0, 1, 0) });
     const EL = V(.375, 1.165, .108), SH = V(.235, 1.235, -.22); b.both(() => { arm(b, EL, SH); thigh(b, V(.12, .86, -.2), V(.245, .83, .235), V(.215, .33, .08)); }); torso(b, 0, 1.225, -.235); b.set(VIN); b.box(.25, .085, .62, .035, TM(0, .872, -.62, .05), 4); b.set({ c: '#0b0c10', r: .16, pat: 2 }); b.box(.17, .075, .34, .03, TM(0, .82, -.95, .14), 4); b.set({ c: '#8e0f0c', r: .2 }); b.box(.13, .05, .03, .012, TM(0, .845, -1.125), 3); b.set(SAT); b.both(() => b.tube([V(.12, .86, -.72), V(.145, .905, -.86), V(.125, .925, -1.06), V(0, .93, -1.12)], .011, { nu: 20, nv: 8 })); g.add(b.mesh());
     const Hs = [1, -1].map(s => { const h = new Hand(s, GF); return h; }); for (const h of Hs) { const w = new THREE.Group(); w.position.copy(T); w.add(h.m); st.add(w); }
-    return { g, st, axis: V(0, .908, -.419), pv, lv, Hs, EL, d, face: FACE.bike, mir, eye: V(0, 1.475, -.25), pitch: -.205, fov: 64, dash: V(0, 1.12, .5), max: .4, k: [1, 1] };
+    return { g, st, axis: V(0, .908, -.419), pv, lv, Hs, EL, d, face: FACE.bike, mir, eye: V(0, 1.475, -.25), pitch: -.205, fov: 64, dash: V(0, 1.12, .5), max: .27, k: [1, 1] };
   }
 
   /* ---- auto ---- */
