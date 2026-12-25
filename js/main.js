@@ -190,7 +190,7 @@ function startScreen() {
 /* ---------- main loop ---------- */
 let ready = false, last = 0;
 function step(dt) {
-  tGame += dt; U.uT.value = tGame; stepSky(dt); if (mode === 'ride') { drive(dt); hud(dt); stepBoards(dt); Give.tick(dt); } if (mode !== 'pause') { stepTraffic(dt, P); stepLife(dt, P, tGame); stepTrain(dt); }
+  tGame += dt; U.uT.value = tGame; stepSky(dt); if (mode === 'ride') { drive(dt); hud(dt); stepBoards(dt); Give.tick(dt); } if (mode !== 'pause') { stepTraffic(dt, P); stepLife(dt, P, tGame); stepTrain(dt); Dust.tick(dt); }
   poseBody(dt); camera(dt); streamChunks(P.x + P.fx * 60, P.z + P.fz * 60, 4);
   const c = cam.position; baseGround.position.set(Math.round(c.x / 50) * 50, 0, Math.round(c.z / 50) * 50); baseGround.updateMatrix(); baseGround.userData.d.position.copy(baseGround.position);
   const D = U.uSunD.value, f = SH * .72, q = SH * 2 / Q.shadow * 16, a = view === 0 || mode === 'menu' ? camYaw + (mode === 'menu' ? 2.55 + Math.PI : orb.a) : P.yaw, sx = Math.round((P.x + Math.sin(a) * f) / q) * q, sz = Math.round((P.z + Math.cos(a) * f) / q) * q; sun.target.position.set(sx, 0, sz); sun.position.copy(D).multiplyScalar(210).add(sun.target.position);
@@ -212,8 +212,9 @@ function loop(t) {
     const S = PHONE ? 512 : 1024, F = PHONE ? 256 : 512, g8 = s => Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(i => img(`assets/g/g${i}_${s}.webp`))), w4 = s => Promise.all([0, 1, 2, 3].map(i => img(`assets/g/w${i}_${s}.webp`))), one = l => l.map(i => ({ i, c: 1, r: 1 }));
     const fonts = Promise.race([Promise.all([document.fonts.load('700 40px "Anek Tamil"', 'டீ கடை'), document.fonts.load('800 40px "Anek Tamil"', 'TEA')]), new Promise(r => setTimeout(r, 4000))]).catch(() => { });
     const [gc, gn, wc, wn, fc, fn, fm] = await Promise.all([g8('c'), g8('n'), w4('c'), w4('n'), img('assets/f/c.webp'), img('assets/f/n.webp'), img('assets/f/m.webp'), wantSky(), fonts, loadLife(), ...Object.keys(VEH).map(loadVeh)]);
-    T.G.value = layers(one(gc), S, true); T.GN.value = layers(one(gn), S, false); T.W.value = layers(one(wc), S / 2, true); T.WN.value = layers(one(wn), S / 2, false); for (const [k, i, sr] of [['F', fc, true], ['FN', fn, false], ['FM', fm, false]]) T[k].value = layers([{ i, c: 8, r: 4 }], k === 'FM' ? F / 2 : F, sr);
+    T.G.value = layers(one(gc), S, true); T.GN.value = layers(one(gn), S, false); T.W.value = layers(one(wc), S / 2, true); T.WN.value = layers(one(wn), S / 2, false); for (const [k, i, sr] of [['F', fc, true], ['FN', fn, false], ['FM', fm, false]]) T[k].value = layers([{ i, c: 8, r: 5 }], k === 'FM' ? F / 2 : F, sr);
     paintSigns(); paintMap(); startLife(); setTier(tier); setTime(opt.time, true); setRide(opt.ride); await new Promise(r => setTimeout(r, 20)); gotoArea(opt.area); startScreen(); $('bar').style.width = '97%'; $('go').textContent = 'Warming up';
+    step(.02); await Post.prep().catch(e => console.warn(e));
     for (let i = 0, g = renderer.getContext(), b = new Uint8Array(4); i < 4; i++) { await new Promise(r => setTimeout(r, 30)); step(.02); Post.render(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } // the first frames compile shaders and upload textures: finish that behind the loading bar
     $('bar').style.width = '100%'; ready = true; $('go').disabled = false; $('go').textContent = 'Start riding'; $('load').hidden = true; requestAnimationFrame(t => { last = t; loop(t); });
   } catch (e) { fail(e); }
