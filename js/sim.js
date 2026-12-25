@@ -2,7 +2,7 @@
 /* lamps at night: small bright dots with a soft halo, always facing you */
 const Glow = {
   n: 420, c: 0, begin() { this.c = 0; }, make() {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;varying vec3 c;void main(){v=position.xy;c=instanceColor;vec4 p=viewMatrix*vec4(instanceMatrix[3].xyz,1.);float d=-p.z;p.xyz*=max(.3,1.-.25/max(d,.3));p.xy+=position.xy*instanceMatrix[0][0]*(1.+d*.012);gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec2 v;varying vec3 c;void main(){float r=length(v);float k=smoothstep(.34,.12,r)*1.6+pow(max(0.,1.-r),3.)*.35;gl_FragColor=vec4(c*k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }), this.n); this.m.setColorAt(0, new THREE.Color()); this.m.frustumCulled = false; this.m.count = 0; this.m.renderOrder = 40; scene.add(this.m);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;varying vec3 c;void main(){v=position.xy;c=instanceColor;vec4 p=viewMatrix*vec4(instanceMatrix[3].xyz,1.);float d=-p.z;p.xyz*=max(.3,1.-.25/max(d,.3));p.xy+=position.xy*instanceMatrix[0][0]*(1.+d*.012)*smoothstep(.8,5.,d);gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec2 v;varying vec3 c;void main(){float r=length(v);float k=smoothstep(.34,.12,r)*1.6+pow(max(0.,1.-r),3.)*.35;gl_FragColor=vec4(c*k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }), this.n); this.m.setColorAt(0, new THREE.Color()); this.m.frustumCulled = false; this.m.count = 0; this.m.renderOrder = 40; scene.add(this.m);
   },
   add(x, y, z, s, r, g, b) { if (this.c >= this.n) return; const a = this.m.instanceMatrix.array, o = this.c * 16; a[o] = s; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1; const q = this.m.instanceColor.array; q[this.c * 3] = r; q[this.c * 3 + 1] = g; q[this.c * 3 + 2] = b; this.c++; },
   car(v, t) { const nt = U.uNight.value; if (nt < .2 && v.br < .5) return; const h = t.two ? .82 : t.W > 2 ? .85 : t.k === 'auto' ? .72 : .68, w = t.two ? 0 : t.W * .36, L = t.L / 2, rx = v.fz, rz = -v.fx, to = (cam.position.x - v.x) * v.fx + (cam.position.z - v.z) * v.fz; for (const s of w ? [-1, 1] : [0]) { if (to > 0) { if (nt > .2) this.add(v.x + v.fx * L + rx * w * s, v.y + h, v.z + v.fz * L + rz * w * s, t.two ? .42 : .5, 5 * nt, 4.4 * nt, 3.4 * nt); } else { const b = (nt > .2 ? .9 : 0) + v.br * 1.6; this.add(v.x - v.fx * L + rx * w * s, v.y + h + .05, v.z - v.fz * L + rz * w * s, .3, b, b * .06, b * .03); } } },
@@ -23,32 +23,91 @@ const Dust = {
     for (const c of cars) if (c.on && c.e && c.e.c > 3 && !c.e.bw && Math.abs(c.x - P.x) < 45 && Math.abs(c.z - P.z) < 45) this.from(c, c.t.L, c.t.W, dt, .2);
   }
 };
-/* people: walk cycles are stored as points per frame; riders are fixed poses that fit each seat */
-const PEOPLE = { walk: [], ride: {} };
-const pplMat = (m, vat) => std({}, { key: 'ppl' + (vat ? 1 : 0), nocol: true, uni: { tA: { value: m.t }, tV: { value: m.v || null }, tN: { value: m.n || null }, uF: { value: m.f || 1 }, uDye: { value: m.dye || 0 } }, vhead: `attribute vec2 aP;varying vec2 vU;varying vec2 vP;uniform sampler2D tV,tN;uniform float uF;
-  ${vat ? 'vec3 at(sampler2D t){float f=aP.x*uF,i=floor(f);int v=gl_VertexID;return mix(texelFetch(t,ivec2(v,int(mod(i,uF))),0).xyz,texelFetch(t,ivec2(v,int(mod(i+1.,uF))),0).xyz,f-i);}' : ''}`, vnorm: vat ? 'objectNormal=at(tN);' : '', vert: (vat ? 'transformed=at(tV);' : '') + 'vU=uv;vP=aP;', fhead: 'uniform sampler2D tA;uniform float uDye;varying vec2 vU,vP;',
-  frag: `vec4 a=texture2D(tA,vU);if(a.a<.3)discard;vec3 c=a.rgb;float h=vP.y;vec3 tn=vec3(fract(h*7.3),fract(h*13.7),fract(h*3.1));c*=mix(vec3(1.),.55+.9*tn,(1.-smoothstep(.55,.9,a.a))*.7);if(a.a<.5){vec3 dy=.52+.48*cos(6.2832*(vec3(0.,.33,.67)+fract(h*17.3)));dy*=dy;c=a.rgb*mix(vec3(.62+.5*fract(h*5.1)),dy*(.45+.75*fract(h*29.)),uDye);}diffuseColor.rgb=c;pR=.85;pA=.5+.5*smoothstep(0.,1.2,vWP.y);` });
-const MIX = [0, 1, 2, 3, 4, 1, 5, 2, 6, 1, 0, 4, 3, 1, 7, 2, 0, 1, 4, 8, 3, 1];
-const People = {
-  sets: [], rs: {}, make() {
-    PEOPLE.walk.forEach(w => { const a = this.set(w, 24, true); a.lo = this.set(w, 40, true, 1); a.far = this.set(w, 60, true, 2); this.sets.push(a); }); for (const k in PEOPLE.ride) this.rs[k] = PEOPLE.ride[k].map(w => { const a = this.set(w, 24, false); a.lo = this.set(w, 24, false, 1); a.far = this.set(w, 30, false, 2); return a; }); this.all = [...this.sets, ...Object.values(this.rs).flat()].flatMap(m => [m, m.lo, m.far]);
-  },
-  set(w, n, vat, lod = 0) { const g = new THREE.BufferGeometry(); g.setIndex(lodIx(w.g, lod)); for (const a in w.g.attributes) g.setAttribute(a, w.g.attributes[a]); const A = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', A); const m = new THREE.InstancedMesh(g, w.mat = w.mat || pplMat(w, vat), n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.aP = A; m.cap = n; scene.add(m); return nearShade(m); },
-  put(m, M, ph, sd) { if (m.count >= m.cap) return; m.setMatrixAt(m.count, M); m.aP.setXY(m.count++, ph, sd); },
-  begin() { for (const m of this.all) m.count = 0; }, end() { for (const m of this.all) if (m.count) m.instanceMatrix.needsUpdate = m.aP.needsUpdate = true; }, pick(m, d) { return d > 42 || m.lo.count >= m.lo.cap ? m.far : d > 13 || m.count >= m.cap ? m.lo : m; },
-  walk(p, M, d) { this.put(this.pick(this.sets[MIX[p.who % MIX.length]], d), M, p.ph, hash(p.who)); },
-  ride(v, M, d) { const s = this.rs[v.t.k]; if (s) this.put(this.pick(s[v.who % s.length], d), M, 0, v.sd); if (v.t.k === 'auto' && v.who % 5 < 3) this.put(this.pick(this.rs.autop[0], d), M, 0, v.sd); }
+/* people: one body per kind with a skeleton. Every move (walk, stand, wait, talk, listen, phone, and each way of riding) is a row of bone turns in a small picture.
+   Colours: the picture's alpha says what a spot is: .42 first cloth, .6 second cloth (both take a colour from the kind's list), .75 as painted, 1 skin, 0 gap between hairs. */
+const PEOPLE = { fig: {}, ride: {} };
+const shade = a => a.map(h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); });
+const WEAR = {
+  sari: [['#9b1f35', '#1d6a5a', '#c8791c', '#4a2a78', '#b23a6e', '#23508f', '#6d7a25', '#d8c9a4'], ['#d9a441', '#7a1f3a', '#1f4f4a', '#c2a13a', '#2b2b30', '#a8324a', '#5a2348', '#8a2630'], 0], kurta: [['#c24a5f', '#e0b04a', '#2f7f8a', '#efe6d6', '#6b3f86', '#4f7f3f', '#d07a3c', '#27406f'], ['#efe9dc', '#2c2f45', '#8c2f45', '#e8d9b5', '#3b3b3b', '#d9d2c5', '#6b2b52', '#f0ece2'], 0],
+  tunic: [['#4c5f7a', '#7a4a5e', '#8a7a52', '#3f6656', '#6a5a78', '#a07f6a', '#46505c', '#7d8a94'], 0, 0], shirt: [['#8fb3d9', '#e9e6df', '#c9b48e', '#7f93a8', '#a3b899', '#d9a8a0', '#5c6f8f', '#e4dcc4'], ['#2b2f3a', '#4b4238', '#7c6a4f', '#33383d', '#5a5348', '#23262b', '#6b6152', '#3d3f4a'], 1],
+  office: [['#eceae4', '#dfe6ee', '#b9cbe0', '#e9dfe6', '#f0ecdd', '#a9b7c4', '#d6e2d6', '#e6e6ea'], ['#1d1f26', '#2b2c33', '#3a3530', '#23262f', '#45403a', '#1a1b1f', '#33363d', '#544a3e'], 1], uncle: [['#b9b19c', '#8d9aa0', '#cfc6b0', '#9a6a4a', '#7d8b6c', '#d8d2c6', '#6d7f99', '#a88f70'], ['#6d5f4a', '#3b3a3a', '#8a7a5e', '#4a4f55', '#574a3c', '#2e3036', '#7b6d58', '#494038'], 1],
+  student: [['#22252d', '#8f2b2e', '#dedad0', '#2f5a48', '#d0a035', '#31538a', '#6c6f73', '#7a3f62'], 0, 0], khaki: [['#a08148', '#a98a50', '#967843', '#ad9058', '#a08148', '#9a7d48', '#a5874e', '#93764a'], 0, 0], boy: [['#ecebe6', '#e8e9ea', '#ecebe6', '#dfe7ee', '#ecebe6', '#e8e9ea', '#ecebe6', '#dfe7ee'], ['#1f2a4a', '#1f2a4a', '#5b1f28', '#1f2a4a', '#3a3d42', '#1f2a4a', '#5b1f28', '#3a3d42'], 0],
+  girl: [['#4a6fa0', '#7d2f3e', '#4a6fa0', '#50795f', '#7d2f3e', '#4a6fa0', '#50795f', '#7d2f3e'], ['#e9e7e0', '#e9e7e0', '#1f2a4a', '#e9e7e0', '#e9e7e0', '#e9e7e0', '#e9e7e0', '#e9e7e0'], 0], white: [['#f1ede2'], ['#23252b', '#e8e6e0', '#8c1f24', '#1f2f55', '#23252b', '#3a3c40', '#d8d6d0', '#5a1a1e'], 0], veshti: [['#ece8dc', '#b7c7d6', '#e6d9b8', '#9fb39a', '#d9b9a0', '#ece8dc', '#8fa3b8', '#efe9d8'], 0, 1]
 };
+const BONES = `attribute vec2 aP;attribute vec4 aF;attribute vec4 aBi;attribute vec4 aBw;varying vec2 vU;varying vec2 vP;uniform highp sampler2D tB;vec4 bA,bB,bC;float bOn=0.;
+  void bones(){if(bOn>0.)return;bOn=1.;bA=bB=bC=vec4(0.);int f=int(aF.x+.5),g=int(aF.y+.5);for(int i=0;i<4;i++){float w=aBw[i];if(w<.004)continue;int b=int(aBi[i]+.5)*3;bA+=w*mix(texelFetch(tB,ivec2(b,f),0),texelFetch(tB,ivec2(b,g),0),aF.z);bB+=w*mix(texelFetch(tB,ivec2(b+1,f),0),texelFetch(tB,ivec2(b+1,g),0),aF.z);bC+=w*mix(texelFetch(tB,ivec2(b+2,f),0),texelFetch(tB,ivec2(b+2,g),0),aF.z);}}`;
+/* the shadow has to bend with the body */
+const pplShade = w => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { s.uniforms.tB = { value: w.b }; s.vertexShader = BONES + '\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nbones();{vec4 p4=vec4(position,1.);transformed=vec3(dot(bA,p4),dot(bB,p4),dot(bC,p4));}'); }; m.customProgramCacheKey = () => 'pplshade'; return m; };
+const pplMat = w => { const W = WEAR[w.n] || [['#888888'], 0, 0], a = shade(W[0]), b = shade(W[1] || W[0]); while (a.length < 8) a.push(a[0]); while (b.length < 8) b.push(b[0]); return std({}, { key: 'ppl5', nocol: true, uni: { tA: { value: w.t }, tNm: { value: w.nt }, tB: { value: w.b }, uPa: { value: a }, uPb: { value: b }, uChk: { value: W[2] } },
+  vhead: BONES,
+  vnorm: 'bones();objectNormal=normalize(vec3(dot(bA.xyz,normal),dot(bB.xyz,normal),dot(bC.xyz,normal)));', vert: 'bones();{vec4 p4=vec4(position,1.);transformed=vec3(dot(bA,p4),dot(bB,p4),dot(bC,p4));}vU=uv;vP=aP;', fhead: 'uniform sampler2D tA,tNm;uniform vec3 uPa[8],uPb[8];uniform float uChk;varying vec2 vU,vP;float kSk=0.,kCl=0.;',
+  frag: `vec4 a=texture2D(tA,vU);if(a.a<.3)discard;vec3 c=a.rgb;float h=vP.y;float d1=1.-smoothstep(.45,.54,a.a),d2=smoothstep(.45,.54,a.a)*(1.-smoothstep(.65,.70,a.a));kSk=smoothstep(.84,.95,a.a);kCl=1.-kSk;
+  vec3 ca=uPa[int(fract(h*17.31)*7.99)],cb=uPb[int(fract(h*29.77)*7.99)];
+  if(uChk>.5&&d1>.01){float k=fract(h*41.3);vec2 q=vU*vec2(1.5,1.)*(uChk>1.5?26.:62.);vec2 fw=fwidth(q);float fd=1.-smoothstep(.25,.7,max(fw.x,fw.y));if(uChk<1.5&&k>.45){vec2 l=smoothstep(.09+fw,.02+fw*.2,abs(fract(q)-.5));float s=k>.72?max(l.x,l.y*.8):l.x;ca=mix(ca,k>.86?ca*.35:mix(ca*.55,vec3(.7),step(.8,k)),s*.75*fd);}}
+  c=mix(c,c*c*1.45*ca,d1);c=mix(c,c*c*1.45*cb,d2);c*=mix(1.,mix(.68,1.25,fract(h*53.7)),kSk);c=mix(c,vec3(dot(c,vec3(.36,.52,.12))),.26*kSk);diffuseColor.rgb=c;pR=mix(.88,.52,kSk);pR=mix(pR,.2,d2*step(.93,a.r));pA=1.;`,
+  norm: `vec3 q0=dFdx(vWP),q1=dFdy(vWP);vec2 s0=dFdx(vU),s1=dFdy(vU);float dt=s0.x*s1.y-s1.x*s0.y;vec3 N0=normalize(vWN),tU=(q0*s1.y-q1*s0.y)*sign(dt),tW=(q1*s0.x-q0*s1.x)*sign(dt);vec2 nm=texture2D(tNm,vU).xy*2.-1.;wn=normalize(N0+(tU/max(length(tU),1e-7)*nm.x-tW/max(length(tW),1e-7)*nm.y)*1.1);`,
+  last: `{float e=1.-max(dot(normalize(cameraPosition-vWP),wn),0.);outgoingLight+=diffuseColor.rgb*kSk*vec3(.30,.14,.08)*uFogC*e*.4*pSV;}` }); };
+/* how often each kind is seen */
+const WHO = ['sari', 'shirt', 'kurta', 'office', 'veshti', 'student', 'sari', 'uncle', 'tunic', 'shirt', 'boy', 'sari', 'office', 'student', 'kurta', 'white', 'veshti', 'girl', 'uncle', 'shirt', 'sari', 'abaya', 'student'];
+const RIDER = { me: ['shirt:me'], moto: ['student:moto1', 'office:moto2'], moped: ['white:moped1'], scooter: ['tunic:scoot1', 'shirt:scoot2'], auto: ['khaki:autod'], autop: ['tunic:autop'] };
+const People = {
+  sets: {}, rs: {}, make() {
+    this.all = []; for (const n in PEOPLE.fig) this.add(n);
+    for (const k in PEOPLE.ride) this.rs[k] = PEOPLE.ride[k].map(w => { const a = this.set(w, 12, false); a.lo = this.set(w, 24, false, 1); a.far = this.set(w, 30, false, 2); return a; }); for (const m of Object.values(this.rs).flat()) this.all.push(...this.kin(m));
+  },
+  kin: m => m.kin = m.lo.kin = m.far.kin = [m.far, m.lo, m],
+  add(n) { const w = PEOPLE.fig[n], a = this.set(w, 14, true); a.lo = this.set(w, 30, true, 1); a.far = this.set(w, 60, true, 2); this.all.push(...this.kin(a)); this.sets[n] = a; },
+  /* w: a figure, or { f: figure, r: clip of a rider, hel: wears a helmet } */
+  set(w, n, vat, lod = 0) {
+    const f = w.f || w, g = new THREE.BufferGeometry(); const ix = bodyIx(f.g, lod, w.hel); g.setIndex(ix.a); g.setDrawRange(0, ix.n); for (const a in f.g.attributes) g.setAttribute(a, f.g.attributes[a]); const A = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2), F = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); A.setUsage(THREE.DynamicDrawUsage); F.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', A); g.setAttribute('aF', F);
+    const f0 = w.r ? f.clip[w.r][0] : 0; for (let i = 0; i < n; i++) F.setXYZ(i, f0, f0, 0); const m = new THREE.InstancedMesh(g, f.mat = f.mat || pplMat(f), n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = f.sh = f.sh || pplShade(f); m.count = 0; m.aP = A; m.aF = F; m.cap = n; m.fig = f; m.f0 = f0; scene.add(m); nearShade(m);
+    /* shadows are drawn from the next lighter body */
+    const a = m.onBeforeShadow, b = m.onAfterShadow; m.onBeforeShadow = (...q) => { a(...q); g.setDrawRange(ix.n, ix.s); }; m.onAfterShadow = (...q) => { b(...q); g.setDrawRange(0, ix.n); }; return m;
+  },
+  put(m, M, f, g, k, sd) { if (m.count >= m.cap) { m = (m.kin || []).find(q => q.count < q.cap); if (!m) return; } const i = m.count++; m.setMatrixAt(i, M); m.aP.setXY(i, 0, sd); m.aF.setXYZ(i, f, g, k); },
+  begin() { for (const m of this.all) m.count = 0; }, end() { for (const m of this.all) if (m.count) m.instanceMatrix.needsUpdate = m.aP.needsUpdate = m.aF.needsUpdate = true; }, pick(m, d) { const k = Q.post ? .65 : .4; return d > 30 * k || m.lo.count >= m.lo.cap ? m.far : d > 10 * k || m.count >= m.cap ? m.lo : m; },
+  /* a fifth of the people stand: waiting, on the phone, or two of them talking */
+  mood(p) {
+    p.st = 0; p.tw = rnd(-.7, .7); p.so = (p.d > 0 ? 0 : .34) + p.who % 3 * .07; const k = Math.random(), q = walkers[walkers.indexOf(p) + 1]; if (p.e && (p.e.bw || p.e.c > 5) || k > .24) return;
+    const st = k < .09 ? 'talk' : k < .16 ? 'wait' : k < .2 ? 'phone' : 'idle', two = st === 'talk'; if (two && (!q || q.tie || q.on && Math.hypot(q.x - P.x, q.z - P.z) < 120)) return;
+    /* only where there is room: no wall, trunk or parked bike, nobody else standing */
+    const free = (x, z) => !hitWalls({ x, z }, .42) && !walkers.some(w => w !== p && w.on && w.st && Math.abs(w.x - x) < 1.5 && Math.abs(w.z - z) < 1.5);
+    if (!p.e) { if (!free(p.x, p.z) || two && !free(p.x + Math.sin(p.yaw) * .92, p.z + Math.cos(p.yaw) * .92)) return; }
+    else { along(p.e, p.s, _o); let so = 0; for (const c of [1, 1.3, .8]) { const o = p.side * (p.e.w / 2 + (p.e.c < 3 ? 1 : .35) + c), x = _o.x - _o.dz * o, z = _o.z + _o.dx * o; if (free(x, z) && (!two || free(x + _o.dx * p.d * .92, z + _o.dz * p.d * .92))) { so = c; break; } } if (!so) return; p.so = so; }
+    p.st = st; if (two) q.tie = p;
+  },
+  show(p, t, dt = 0) {
+    let n = p.wn || WHO[p.who % WHO.length]; if (!this.sets[n]) n = p.wn = ['shirt', 'sari', 'student', 'office'][p.who % 4]; const s = this.sets[n], c = s.fig.clip, z = (n === 'boy' || n === 'girl' ? .98 : .93) + p.who % 9 * .012, st = p.tie ? (Math.floor(t / 9 + p.who) & 1 ? 'talk' : 'listen') : p.st === 'talk' ? (Math.floor(t / 9 + p.tw * 9) & 1 ? 'listen' : 'talk') : p.st; let q;
+    if (st) { q = c[st] || c.wait; const x = (t / q[2] * (.9 + p.who % 5 * .05) + hash(p.who)) % 1 * q[1], i = Math.floor(x); this.f = q[0] + i; this.g = q[0] + (i + 1) % q[1]; this.k = x - i; }
+    else { q = c.walk; p.ph = (p.ph + p.sp * (p.e ? 1 : .7) * dt / (c.stride * z)) % 1; const x = p.ph * q[1], i = Math.floor(x) % q[1]; this.f = q[0] + i; this.g = q[0] + (i + 1) % q[1]; this.k = x - Math.floor(x); }
+    const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < viewR * .3) this.put(this.pick(s, d), _M.compose(_P.set(p.x, p.y, p.z), _Q.setFromEuler(_E.set(0, p.yaw, 0)), _S.setScalar(z)), this.f, this.g, this.k, hash(p.who + 3));
+  },
+  sit(s, M, d, sd) { const m = this.pick(s, d); this.put(m, M, m.f0, m.f0, 0, sd); },
+  ride(v, M, d) { const s = this.rs[v.t.k]; if (s) this.sit(s[v.who % s.length], M, d, v.sd); if (v.t.k === 'auto' && v.who % 5 < 3) this.sit(this.rs.autop[0], M, d, v.sd); }
+};
+/* points of one body: first the run to look at, then a lighter one for its shadow; each with the helmet if there is one */
+const bodyIx = (g, n, hel) => { const u = g.userData, k = 'b' + n + (hel ? 'h' : ''); u.ix = u.ix || {}; if (!u.ix[k]) { const a = lodIx(g, n).array, s = lodIx(g, 2 - (n < 1)).array, h = hel && u.raw.h || [], c = new a.constructor(a.length + s.length + h.length * 2); c.set(a); c.set(h, a.length); c.set(s, a.length + h.length); c.set(h, a.length + h.length + s.length); u.ix[k] = { a: new THREE.BufferAttribute(c, 1), n: a.length + h.length, s: s.length + h.length }; } return u.ix[k]; };
 async function loadPeople() {
-  const W = ['w_Male_Adult_08', 'w_sari', 'w_Male_Adult_14', 'w_veshti', 'w_Male_Adult_15', 'w_Business_Male_06', 'w_Female_Adult_10', 'w_Female_Adult_06', 'w_Female_Adult_05'], R = { me: ['r_me'], moto: ['r_moto1', 'r_moto2'], moped: ['r_moped1'], scooter: ['r_scoot1', 'r_scoot2'], auto: ['r_autod'], autop: ['r_autop'] }, tx = {};
-  const one = async n => { const g = await loadMesh(`assets/p/${n}.bin`), k = g.userData.t; tx[k] = tx[k] || img(`assets/p/${k}.webp`).then(i => { const t = tex2(i, true); t.flipY = false; return t; }); const r = { g, t: await tx[k] };
-    if (g.userData.f) { const { f, vc, vs, raw } = g.userData, n = raw.v.length / 3 / f, V = new Float32Array(n * f * 4), N = new Float32Array(n * f * 4); for (let i = 0; i < n * f; i++) for (let c = 0; c < 3; c++) { V[i * 4 + c] = raw.v[i * 3 + c] / 32767 * vs + vc[c]; N[i * 4 + c] = raw.n[i * 3 + c] / 127; } const mk = a => { const t = new THREE.DataTexture(a, n, f, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; r.v = mk(V); r.n = mk(N); r.f = f; } return r; };
-  await Promise.all([...W.map(async (n, i) => { (PEOPLE.walk[i] = await one(n)).dye = n === 'w_sari' ? .8 : .22; }), ...Object.keys(R).map(async k => { PEOPLE.ride[k] = await Promise.all(R[k].map(one)); })]);
+  const pic = (u, srgb) => img(u).then(i => { const t = tex2(i, srgb); t.flipY = false; return t; });
+  const one = async n => {
+    const [g, t, nt] = await Promise.all([loadMesh(`assets/p/${n}.bin`), pic(`assets/p/${n}.webp`, true), pic(`assets/p/${n}_n.webp`, false)]), { nb, nf, ts, clip, raw } = g.userData, B = new Float32Array(nb * 3 * nf * 4);
+    for (let i = 0; i < nb * nf; i++) { let x = raw.q[i * 4 + 1], y = raw.q[i * 4 + 2], z = raw.q[i * 4 + 3], w = raw.q[i * 4]; const l = 1 / Math.hypot(x, y, z, w); x *= l; y *= l; z *= l; w *= l; const o = i * 12, k = ts / 32767; B.set([1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), raw.t[i * 3] * k, 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), raw.t[i * 3 + 1] * k, 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y), raw.t[i * 3 + 2] * k], o); }
+    const b = new THREE.DataTexture(B, nb * 3, nf, THREE.RGBAFormat, THREE.FloatType); b.needsUpdate = true; PEOPLE.fig[n] = { n, g, t, nt, b, clip };
+  };
+  await Promise.all(['khaki', 'sari', 'shirt', 'student', 'office', 'white', 'tunic'].map(one)); PEOPLE.one = one; for (const k in RIDER) PEOPLE.ride[k] = RIDER[k].map(q => { const [n, r] = q.split(':'); return { f: PEOPLE.fig[n], r: 'r_' + r, hel: /moto|moped|scoot2|^me$/.test(r) }; });
+}
+/* kinds of vehicle and walker that can come a little later */
+const LATER = ['moped', 'cart', 'compact', 'sedan', 'van', 'bus', 'truck', 'amby', 'lorry'];
+async function loadLater() {
+  const send = async L => { for (const t of L) { renderer.initTexture(t); await new Promise(r => requestAnimationFrame(r)); } };
+  await Promise.all([(async () => { for (const k of LATER) { try { await loadVeh(k); } catch (e) { continue; } const s = VEH[k].mat.sheets; await send([s.a.value, s.b.value]); addVeh(k); await new Promise(r => setTimeout(r, 60)); } })(), (async () => { for (const n of new Set(WHO)) if (!PEOPLE.fig[n]) { try { await PEOPLE.one(n); } catch (e) { continue; } const f = PEOPLE.fig[n]; await send([f.t, f.nt, f.b]); People.add(n); await new Promise(r => setTimeout(r, 60)); } })()]);
 }
 async function loadLife() { await Promise.all([loadTrees(), loadPeople()]); }
-function startLife() {
-  for (const k in KIND) { const t = KIND[k]; t.m = [vehSet(k, t.n), vehSet(k, t.n, true, 1), vehSet(k, t.n, true, 2)]; scene.add(...t.m); } Glow.make(); Dust.make(); People.make(); startTrees();
-  const still = (k, lod) => [vehSet(k, 220, true, lod).geometry, VEH[k].mat, true]; for (const [n, k, cap, r, col] of [['pbike', 'moto', 160, 90, null], ['pscoot', 'scooter', 160, 90, KIND.scooter.col], ['pmoped', 'moped', 90, 80, null], ['pauto', 'auto', 40, 160, null], ['pcar', 'hatch', 40, 170, PAINTS], ['cart', 'cart', 24, 150, null]]) { const o = { col: (col || ['#ffffff']).map(lin) }; const c0 = k === 'cart' ? 22 : 16, c1 = c0 * 2; Scatter.def(n, [still(k, 0)], 0, c0, cap >> 2, o); Scatter.def(n + '1', [still(k, 1)], c0, c1, cap >> 1, { ...o, src: n }); Scatter.def(n + '2', [still(k, 2)], c1, () => Math.min(r, viewR * .3), cap, { ...o, src: n }); }
+function startLife() { for (const k in VEH) if (VEH[k].g) addVeh(k); Glow.make(); Dust.make(); People.make(); startTrees(); }
+/* one kind of vehicle: those that drive, and those that stand at the kerb */
+function addVeh(kind) {
+  const t = KIND[kind]; if (t) { t.m = [vehSet(kind, t.n), vehSet(kind, t.n, true, 1), vehSet(kind, t.n, true, 2)]; scene.add(...t.m); } Scatter.dirty = true;
+  const still = (k, lod) => [vehSet(k, 220, true, lod).geometry, VEH[k].mat, true]; for (const [n, k, cap, r, col] of [['pbike', 'moto', 160, 90, null], ['pscoot', 'scooter', 160, 90, KIND.scooter.col], ['pmoped', 'moped', 90, 80, null], ['pauto', 'auto', 40, 160, null], ['pcar', 'hatch', 40, 170, PAINTS], ['cart', 'cart', 24, 150, null]]) if (k === kind) { const o = { col: (col || ['#ffffff']).map(lin) }; const c0 = k === 'cart' ? 22 : 16, c1 = c0 * 2; Scatter.def(n, [still(k, 0)], 0, c0, cap >> 2, o); Scatter.def(n + '1', [still(k, 1)], c0, c1, cap >> 1, { ...o, src: n }); { const [a, b] = Scatter.K[n].slice(-2); a.parts[0].lite = b.parts[0].geometry; } Scatter.def(n + '2', [still(k, 2)], c1, () => Math.min(r, viewR * .3), cap, { ...o, src: n }); }
 }
 const PAINTS = ['#e8e8e6', '#dcdcda', '#b9bcbe', '#7d8184', '#26282b', '#8c1f1a', '#1f3350', '#5b2320', '#c9c2b2', '#3f4c3c'];
 const KIND = {
@@ -57,7 +116,8 @@ const KIND = {
   van: { L: 3.4, W: 1.55, sp: .95, n: 6, r: .29, col: ['#e8e8e6', '#dcdcda', '#b9bcbe'] }, amby: { L: 4.35, W: 1.7, sp: .9, n: 4, r: .32, col: ['#e6e2d6', '#d9b13a', '#e8e8e6'] }, bus: { L: 11.2, W: 2.6, sp: .8, n: 7, r: .5, col: ['#ffffff'] }, lorry: { L: 9, W: 2.6, sp: .72, n: 3, r: .5, col: ['#ffffff'] }, truck: { L: 6.1, W: 2.2, sp: .8, n: 5, r: .36, col: ['#d9d9d6', '#c9a13a', '#3c5f7e', '#e8e8e6'] }
 };
 const cars = [], walkers = [], cows = [], birds = [], _o = {}, _q = {}, _M = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(0, 0, 0, 'YXZ'), _P = new THREE.Vector3(), _S = new THREE.Vector3(1, 1, 1), _C = new THREE.Color();
-for (const k in KIND) { const t = KIND[k]; t.k = k; t.two = t.W < 1; for (let i = 0; i < t.n; i++) cars.push({ t, on: false, col: lin(pick(t.col)), x: 0, z: 0, y: 0, yaw: 0, fx: 0, fz: 1, sp: 0, stuck: 0, ghost: 0, push: 0, off: 0, roll: 0, sd: Math.random(), br: 0, who: Math.random() * 97 | 0, st: 0 }); }
+for (const k in KIND) { const t = KIND[k]; t.k = k; t.m = []; t.two = t.W < 1; for (let i = 0; i < t.n; i++) cars.push({ t, on: false, col: lin(pick(t.col)), x: 0, z: 0, y: 0, yaw: 0, fx: 0, fz: 1, sp: 0, stuck: 0, ghost: 0, push: 0, off: 0, roll: 0, sd: Math.random(), br: 0, who: Math.random() * 97 | 0, st: 0 }); }
+const LODV = { High: [15, 48], Medium: [12, 42], Low: [8, 32] };
 let density = 1;
 const CS = [12.5, 10.5, 8.5, 5.5, 3.8, 3];
 function laneOf(v, e) { const w = e.w, two = v.t.W < 1; if (!e.ow) return Math.max(v.t.W / 2 + .1, w * (two ? rnd(.2, .4) : rnd(.22, .28))); const [l, h] = band(e), a = v.t.W / 2 + .1; return clamp((l + h) / 2 + (Math.random() < .5 ? -1 : 1) * (h - l) * rnd(.16, two ? .36 : .26), Math.min(l + a, (l + h) / 2), Math.max(h - a, (l + h) / 2)); }
@@ -67,6 +127,7 @@ function nextEdge(e, d, big, keepMain) {
   let r = Math.random() * tot; for (const o of op) if ((r -= o[2]) <= 0) return o; return null;
 }
 function spawnCar(v, px, pz, near) {
+  if (!v.t.m.length) return;
   for (let k = 0; k < 4; k++) {
     const a = rnd(6.283), r = near ? rnd(25, 260) : rnd(130, 335), R = nearRoad(px + Math.sin(a) * r, pz + Math.cos(a) * r, null, 3, 0); if (!R || R.e.out || R.e.len < 24) continue; const e = R.e;
     if (e.c === 3 && (v.t.W > 2 || Math.random() < .6)) continue; if (v.t.W > 2 && e.c > 1) continue;
@@ -187,7 +248,7 @@ const _N = [];
 function stepTraffic(dt, P) { _cs++;
   for (const k in KIND) for (const m of KIND[k].m) m.count = 0; People.begin(); Glow.begin(); trafT++;
   me.x = P.x; me.z = P.z; me.y = P.y; me.fx = P.fx; me.fz = P.fz; me.sp = P.sp; me.hl = P.L / 2; me.hw = P.W / 2; const A = []; let on = 0; for (const c of cars) if (c.on) on++;
-  for (const v of cars) { if (!v.on) { if (on < cars.length * density && Math.random() < dt * 3 * density) { spawnCar(v, P.x, P.z, false); if (v.on) on++; } if (!v.on) continue; } A.push(v); }
+  for (const v of cars) { if (!v.on) { if (on < cars.length * density * Q.crowd && Math.random() < dt * 3 * density) { spawnCar(v, P.x, P.z, false); if (v.on) on++; } if (!v.on) continue; } A.push(v); }
   /* who is close to whom */
   if (trafT % 4 === 0 || !dt) for (const a of A) a.nb.length = 0; if (trafT % 4 === 0 || !dt) for (let i = 0; i < A.length; i++) { const a = A[i]; for (let j = i + 1; j < A.length; j++) { const b = A[j], dx = a.x - b.x, dz = a.z - b.z; if (dx > 32 || dx < -32 || dz > 32 || dz < -32 || a.y - b.y > 2.2 || b.y - a.y > 2.2) continue; a.nb.push(b); b.nb.push(a); } const dx = a.x - P.x, dz = a.z - P.z; if (dx < 40 && dx > -40 && dz < 40 && dz > -40 && Math.abs(a.y - P.y) < 2.2) a.nb.push(me); if (dx < 130 && dx > -130 && dz < 130 && dz > -130) for (const w of walkers) if (w.on && !w.sunk && Math.abs(w.x - a.x) < 14 && Math.abs(w.z - a.z) < 14 && Math.abs(w.y - a.y) < 1.5) a.nb.push(w); }
   for (let ai = 0; ai < A.length; ai++) {
@@ -225,7 +286,7 @@ function stepTraffic(dt, P) { _cs++;
       if (bad) { v.x = ox; v.z = oz; v.yaw = oy; fx = v.fx; fz = v.fz; v.s = oldS; if (took) { v.q.unshift(took); v.past = op0; v.rj = orj; v.pe = ope; } v.e = oe; v.d = od; v.off = oo; v.push = op; v.sp = 0; v.rev = 0; v.kx = v.kz = 0; v.stuck += dt * 1.5; dy = 0; v.gb = bad; v.gt = 1.5; if (!v.block) v.block = bad; } }
     v.fx = fx; v.fz = fz; v.tl *= Math.exp(-dt * 5);
     if (far < 16) { let hid = 0; for (let q = 0; q < (view === 0 && mode === 'ride' ? 4 : 1); q++) { const cx = lerp(cam.position.x, P.x, q * .24) - v.x, cz = lerp(cam.position.z, P.z, q * .24) - v.z, g = q ? 0 : view === 0 ? .6 : .3; if (cam.position.y < v.y + (q && t.W < 2 ? 0 : t.W < 2 ? 2.4 : 3.8) && Math.abs(cx * v.fx + cz * v.fz) < t.L / 2 + g && Math.abs(cx * v.fz - cz * v.fx) < t.W / 2 + g) hid = 1; } if (hid) continue; } /* never look out from inside someone else, or have a lorry between the camera and the rider */
-    const m = t.m[far < 18 ? 0 : far < 55 ? 1 : 2], i = m.count++, I = m.aI, st = clamp(dy * 1.6, -.55, .55); v.roll = (v.roll + v.sp / t.r * dt) % 6.28318; v.st = lerp(v.st, st, Math.min(1, dt * 6)); v.br = lerp(v.br, want < v.sp - .5 || v.sp < .3 ? 1 : 0, Math.min(1, dt * 8)); _E.set(-Math.atan(_o.sl), v.yaw, (t.two ? -lean : 0) + v.tl); m.setMatrixAt(i, _M.compose(_P.set(v.x, v.y, v.z), _Q.setFromEuler(_E), _S.set(1, 1, 1))); m.setColorAt(i, v.col); I.setXYZW(i, v.roll, v.st, v.br, v.sd);
+    const m = t.m[far < LODV[tier][0] ? 0 : far < LODV[tier][1] ? 1 : 2], i = m.count++, I = m.aI, st = clamp(dy * 1.6, -.55, .55); v.roll = (v.roll + v.sp / t.r * dt) % 6.28318; v.st = lerp(v.st, st, Math.min(1, dt * 6)); v.br = lerp(v.br, want < v.sp - .5 || v.sp < .3 ? 1 : 0, Math.min(1, dt * 8)); _E.set(-Math.atan(_o.sl), v.yaw, (t.two ? -lean : 0) + v.tl); m.setMatrixAt(i, _M.compose(_P.set(v.x, v.y, v.z), _Q.setFromEuler(_E), _S.set(1, 1, 1))); m.setColorAt(i, v.col); I.setXYZW(i, v.roll, v.st, v.br, v.sd);
     if (far < 170) People.ride(v, _M, far); if (far < 260) Glow.car(v, t, far);
   }
   for (const k in KIND) for (const m of KIND[k].m) if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.aI.needsUpdate = true; Glow.end();
@@ -234,28 +295,45 @@ function stepTraffic(dt, P) { _cs++;
 const CROSS = new Map(); /* how far from each end of a street the crossing street begins */
 function endPad(e) { let c = CROSS.get(e.i); if (!c) { c = [e.a, e.b].map(n => Math.min(e.len * .4, NODES[n].length > 1 ? boxR(n, e) + 1.2 : 1)); CROSS.set(e.i, c); } return c; }
 /* the spot beside the street, o metres out from the middle */
-const besideAt = (p, s, o) => { along(p.e, s, _g); _p.x = _g.x - _g.dz * o; _p.z = _g.z + _g.dx * o; _p.y = _g.y; return _p; };
+/* A segment normal changes abruptly at a vertex. Follow the street's chord
+   across the bend so the pavement stays continuous even on wide roads. */
+const walkBack = {}, walkAhead = {};
+function besideAt(p, s, o) {
+  const e = p.e;
+  along(e, s, _g);
+  if (e.n > 2) {
+    const reach = clamp(Math.abs(o), 2, 7);
+    along(e, s - reach, walkBack);
+    along(e, s + reach, walkAhead);
+    const dx = walkAhead.x - walkBack.x, dz = walkAhead.z - walkBack.z;
+    const len = Math.sqrt(dx * dx + dz * dz);
+    if (len > .01) { _g.dx = dx / len; _g.dz = dz / len; }
+  }
+  _p.x = _g.x - _g.dz * o; _p.z = _g.z + _g.dx * o; _p.y = _g.y;
+  return _p;
+}
 /* solids within reach of a walker, looked up now and then so each step only tests a handful */
 /* solids of a map cell sorted into 16 m squares, made the first time someone asks and added to when the cell grows */
 const _sq = new Map(); function squares(k) {
   const A = colliders.get(k); if (!A) return null; let q = _sq.get(k); if (!q || q.A !== A || q.n > A.length) { q = { A, n: 0, m: new Map() }; _sq.set(k, q); if (_sq.size > 80) _sq.delete(_sq.keys().next().value); }
   for (; q.n < A.length; q.n++) { const b = A[q.n]; for (let i = Math.floor(b.x0 / 16); i <= b.x1 / 16; i++) for (let j = Math.floor(b.z0 / 16); j <= b.z1 / 16; j++) { const h = i * 4096 + j, L = q.m.get(h); if (L) L.push(b); else q.m.set(h, [b]); } } return q.m;
 }
-function solidAt(x, z, r) { _c.x = x; _c.z = z; const cx = Math.floor((x - BX[0]) / CH), cy = Math.floor((-z - BX[1]) / CH), i1 = Math.floor((x + r) / 16), j1 = Math.floor((z + r) / 16); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const M = squares((cx + a) + '_' + (cy + c)); if (M) for (let i = Math.floor((x - r) / 16); i <= i1; i++) for (let j = Math.floor((z - r) / 16); j <= j1; j++) { const Q = M.get(i * 4096 + j); if (Q) for (const b of Q) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && !b.soft && !b.gone) { _c.x = x; _c.z = z; if (hitOne(b, _c, r)) return true; } } } return false; }
-function solidsBy(p, r = 7) { const x = p.x, z = p.z, L = p.so = p.so || []; L.length = 0; const cx = Math.floor((x - BX[0]) / CH), cy = Math.floor((-z - BX[1]) / CH), i1 = Math.floor((x + r) / 16), j1 = Math.floor((z + r) / 16); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const M = squares((cx + a) + '_' + (cy + c)); if (M) for (let i = Math.floor((x - r) / 16); i <= i1; i++) for (let j = Math.floor((z - r) / 16); j <= j1; j++) { const Q = M.get(i * 4096 + j); if (Q) for (const b of Q) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && !b.soft && !b.gone && !L.includes(b)) L.push(b); } } p.sx = x; p.sz = z; }
-const _c = {}; function solidBy(p, x, z, r) { _c.x = x; _c.z = z; for (const b of p.so) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && !b.gone && hitOne(b, _c, r)) return true; return false; }
+function solidAt(x, z, r) { _tc.x = x; _tc.z = z; const cx = Math.floor((x - BX[0]) / CH), cy = Math.floor((-z - BX[1]) / CH), i1 = Math.floor((x + r) / 16), j1 = Math.floor((z + r) / 16); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const M = squares((cx + a) + '_' + (cy + c)); if (M) for (let i = Math.floor((x - r) / 16); i <= i1; i++) for (let j = Math.floor((z - r) / 16); j <= j1; j++) { const Q = M.get(i * 4096 + j); if (Q) for (const b of Q) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && !b.soft && !b.gone) { _tc.x = x; _tc.z = z; if (hitOne(b, _tc, r)) return true; } } } return false; }
+function solidsBy(p, r = 7) { const x = p.x, z = p.z, L = p.sl = p.sl || []; L.length = 0; const cx = Math.floor((x - BX[0]) / CH), cy = Math.floor((-z - BX[1]) / CH), i1 = Math.floor((x + r) / 16), j1 = Math.floor((z + r) / 16); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const M = squares((cx + a) + '_' + (cy + c)); if (M) for (let i = Math.floor((x - r) / 16); i <= i1; i++) for (let j = Math.floor((z - r) / 16); j <= j1; j++) { const Q = M.get(i * 4096 + j); if (Q) for (const b of Q) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && !b.soft && !b.gone && !L.includes(b)) L.push(b); } } p.sx = x; p.sz = z; }
+const _tc = {}; function solidBy(p, x, z, r) { _tc.x = x; _tc.z = z; for (const b of p.sl) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && !b.gone && hitOne(b, _tc, r)) return true; return false; }
 const walkFree = (x, z, br, p) => br || !(p ? solidBy(p, x, z, .32) : solidAt(x, z, .32)) && riverY(x, z) > -.1;
 /* someone or something in the next step? returns the box */
 function inWay(p, x, z, g) { if ((x - me.x) ** 2 + (z - me.z) ** 2 < 25 && Math.abs(p.y - me.y) < 1.8 && pen(x, z, 0, 1, g, g, me) > 0) return me; for (const c of p.nc) if (c.on && Math.abs(c.x - x) < c.hl + 1.2 && Math.abs(c.z - z) < c.hl + 1.2 && pen(x, z, 0, 1, g, g, c) > 0) return c; return null; }
 function stepWalker(p, dt, P, t) {
   const px = p.x, pz = p.z, dP = Math.hypot(px - P.x, pz - P.z), br = p.e && p.e.bw; let go = 1; p.ask -= dt;
-  if (p.ask <= 0) { p.ask = .3; p.nc = p.nc || []; p.nc.length = 0; if (Math.abs(p.sx - px) + Math.abs(p.sz - pz) > 4 || !(p.st > t)) { p.st = t + 9 + Math.random() * 3; solidsBy(p); } if (dP < 130) for (const c of cars) if (c.on && Math.abs(c.x - px) < 12 && Math.abs(c.z - pz) < 12 && Math.abs(c.y - p.y) < 1.6) p.nc.push(c); }
+  if (p.ask <= 0) { p.ask = .3; p.nc = p.nc || []; p.nc.length = 0; if (Math.abs(p.sx - px) + Math.abs(p.sz - pz) > 4 || !(p.sk > t)) { p.sk = t + 9 + Math.random() * 3; solidsBy(p); } if (dP < 130) for (const c of cars) if (c.on && Math.abs(c.x - px) < 12 && Math.abs(c.z - pz) < 12 && Math.abs(c.y - p.y) < 1.6) p.nc.push(c); }
   /* a vehicle bearing down: hop aside, away from its line */
   let hx = 0, hz = 0; const flee = (q, sp, reach) => { const dx = px - q.x, dz = pz - q.z, s = sp < 0 ? -1 : 1, f = (dx * q.fx + dz * q.fz) * s, l = dx * q.fz - dz * q.fx; if (f > -q.hl && f < q.hl + reach && Math.abs(l) < q.hw + .55) { const k = l < 0 ? -1 : 1; hx += q.fz * k; hz -= q.fx * k; } };
   if (dP < 24 && Math.abs(p.y - P.y) < 1.8 && Math.abs(P.sp) > .3) flee(me, P.sp, .6 + Math.abs(P.sp) * 1.1); for (const c of p.nc) if (c.sp > .5) flee(c, c.sp, .3 + c.sp * .5);
   if (p.flee > 0) { p.flee -= dt; if (p.e && !p.tn) { p.d *= -1; p.tn = 3; } } if (p.tn > 0) p.tn -= dt; else p.tn = 0;
   if (hx || hz) { const l = Math.hypot(hx, hz) || 1, v = dt * 3.4; let x = px + hx / l * v, z = pz + hz / l * v; if (!walkFree(x + hx / l * .3, z + hz / l * .3, br, p) || br) { x = px; z = pz; } p.ox = (p.ox || 0) + x - px; p.oz = (p.oz || 0) + z - pz; go = .25; }
   else if (p.ox || p.oz) { const k = Math.hypot(p.ox, p.oz), q = Math.max(0, 1 - dt * .9 / Math.max(k, .01)); if (dP > 3.2 && !p.held) { p.ox *= q; p.oz *= q; if (k < .04) p.ox = p.oz = 0; } }
+  if (p.st) { if (hx || hz || p.flee > 0 || inWay(p, px, pz, .3)) { p.st = 0; p.lk = 0; } else go = 0; }
   let x, z;
   if (p.e) {
     const c = endPad(p.e); let s = p.s + p.d * p.ws * dt * go; if (s < c[0] && p.d < 0 || s > p.e.len - c[1] && p.d > 0) { p.d *= -1; s = clamp(p.s, 0, p.e.len); }
@@ -264,9 +342,18 @@ function stepWalker(p, dt, P, t) {
     const slide = clamp(p.to - p.o, -dt * 1.1, dt * 1.1); if (Math.abs(p.to - p.o) > .3 && !br) s = p.s + (s - p.s) * .45; const o = p.o + slide, a = besideAt(p, s, p.side * o); x = a.x + (p.ox || 0); z = a.z + (p.oz || 0); _o.y = a.y; _o.dx = _g.dx; _o.dz = _g.dz; p.ns = s; p.no = o; p.ny = Math.atan2(_g.dx * p.d, _g.dz * p.d);
   } else { x = px + Math.sin(p.yaw) * p.ws * dt * .7 * go; z = pz + Math.cos(p.yaw) * p.ws * dt * .7 * go; if (hx || hz) { x += p.ox || 0; z += p.oz || 0; } p.ox = p.oz = 0; if ((p.lk -= dt) <= 0) { p.lk = .4; const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); if (areaAt(x + fx * 5, z + fz * 5) !== 2 || solidBy(p, x + fx, z + fz, .4)) { p.yaw += rnd(1.8, 4.4); if (++p.bad > 8) p.lost = 1; } else p.bad = 0; } p.ny = p.yaw; }
   /* never a step into a vehicle, the player or a wall. If one is already touching, get out by the short side */
+  /* Very tight bends can still cover more pavement than road in a step. */
+  if (p.e) {
+    const dx = x - px, dz = z - pz, limit = (hx || hz ? 4.5 : 2.6) * dt;
+    if (dx * dx + dz * dz > limit * limit) {
+      const k = limit / Math.sqrt(dx * dx + dz * dz);
+      x = px + dx * k; z = pz + dz * k;
+      p.ns = lerp(p.s, p.ns, k); p.no = lerp(p.o, p.no, k);
+    }
+  }
   const hitB = inWay(p, x, z, .26); p.held = 0; if (hitB) { const b0 = inWay(p, px, pz, .24); if (b0) { const m = { x: px, z: pz, fx: 0, fz: 1, hl: .26, hw: .26 }, n = wayOut(m, b0); let ax = n[0], az = n[1], q = Math.min(n[2] + .01, dt * 6 + Math.abs(b0.sp) * dt * 1.3); if (!br && solidBy(p, px + ax * .3, pz + az * .3, .2)) { ax = -az; az = n[0]; if (solidBy(p, px + ax * .3, pz + az * .3, .2)) { ax = -ax; az = -az; } } p.x = px + ax * q; p.z = pz + az * q; p.ox = (p.ox || 0) + p.x - px; p.oz = (p.oz || 0) + p.z - pz; } p.held = 1; p.wt = (p.wt || 0) + dt; if (p.wt > 1.6 && !p.tn) { p.wt = 0; p.d *= -1; p.tn = 2; if (!p.e) p.yaw += 2.4; } p.sp = 0; }
   else { p.x = x; p.z = z; if (p.e) { p.s = p.ns; p.o = p.no; } p.wt = 0; p.sp = p.ws * go; }
-  let dy = p.ny - p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.yaw += dy * Math.min(1, dt * 7);
+  if (p.st) p.ny = p.st === 'talk' || !p.e ? p.ny : Math.atan2(_g.dz * p.side, -_g.dx * p.side) + p.tw; let dy = p.ny - p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.yaw += dy * Math.min(1, dt * 7);
 }
 function placeWalker(p, P) {
   const a = rnd(6.283), r = rnd(p.init ? 60 : 8, 125), x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, fresh = !p.init; p.init = 1; p.ox = p.oz = p.bad = p.wt = p.lost = p.tn = p.flee = p.lk = p.ask = 0; p.nc = []; p.dod = 0; p.ck = 0;
@@ -276,19 +363,28 @@ function placeWalker(p, P) {
     const e = R.e, side = e.bw && e.c < 5 ? [0, 1].filter(i => !e.tw[i][R.k] && e.ext[i][R.k] > .9).map(i => i ? -1 : 1) : 0; if (side && !side.length) return; const c = endPad(e); if (e.len - c[0] - c[1] < 6) return; p.e = e; p.d = pick([1, -1]); p.side = side ? pick(side) : e.ow && e.c <= 2 ? -1 : pick([1, -1]); p.s = clamp(R.s, c[0], e.len - c[1]);
     const bx = e.bw && e.c < 5 ? Math.max(.5, e.ext[p.side > 0 ? 0 : 1][e.n >> 1]) : 0; p.want = e.bw && e.c > 4 ? e.w * .2 : e.w / 2 + (bx ? Math.min(bx - .45, .35 + p.who % 5 * .22) : (e.c < 3 ? 1 : .35)); p.o = p.to = p.want; let ok = false; for (const f of [p.want, p.want - .6, p.want + .7]) { const a = besideAt(p, p.s, p.side * f); if (walkFree(a.x, a.z, e.bw)) { p.o = p.to = f; p.x = a.x; p.z = a.z; ok = true; break; } } if (!ok) return; p.yaw = Math.atan2(_g.dx * p.d, _g.dz * p.d);
   }
-  if (!fresh && inView(p.x, p.z) || inWay(p, p.x, p.z, .4) || cars.some(c => c.on && Math.abs(c.x - p.x) < 9 && Math.abs(c.z - p.z) < 9 && pen(p.x, p.z, 0, 1, .4, .4, c) > 0)) return; p.on = true; p.st = 0;
+  if (!fresh && inView(p.x, p.z) || inWay(p, p.x, p.z, .4) || cars.some(c => c.on && Math.abs(c.x - p.x) < 9 && Math.abs(c.z - p.z) < 9 && pen(p.x, p.z, 0, 1, .4, .4, c) > 0)) return; p.on = true; p.sk = 0;
 }
 for (let i = 0; i < 120; i++) walkers.push({ who: i, on: false, x: 0, z: 0, y: 0, sp: 0, ws: rnd(.95, 1.4), ph: Math.random(), hl: .26, hw: .26, fx: 0, fz: 1, nc: [], ask: 0, lk: 0 });
-const birdM = new THREE.InstancedMesh((() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .25, 0, 0, -.25, .6, .12, -.05, 0, 0, .25, -.6, .12, -.05, 0, 0, -.25], 3)); g.computeVertexNormals(); return g; })(), patch(new THREE.MeshBasicMaterial({ color: '#16161a', side: THREE.DoubleSide }), { key: 'bird', basic: true }), 26); birdM.frustumCulled = false; scene.add(birdM);
+const birdM = new THREE.InstancedMesh((() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .25, 0, 0, -.25, .6, .12, -.05, 0, 0, .25, -.6, .12, -.05, 0, 0, -.25], 3)); g.computeVertexNormals(); return g; })(), patch(new THREE.MeshBasicMaterial({ color: '#16161a', side: THREE.DoubleSide }), { key: 'bird', basic: true, frag: 'diffuseColor.rgb*=.5+uSky*2.;' }), 26); birdM.frustumCulled = false; scene.add(birdM);
+/* the other half of a talking pair stands with its friend, and becomes an ordinary walker when the talk ends */
+function stepTied(p, P, t) {
+  const o = p.tie; if (!o.on || Math.hypot(o.x - P.x, o.z - P.z) > 130) { p.tie = null; p.on = false; return false; }
+  if (o.st === 'talk' && !inWay(p, p.x, p.z, .3)) { const c = Math.sin(o.yaw), k = Math.cos(o.yaw); p.x = o.x + c * .92; p.z = o.z + k * .92; p.y = o.y; p.yaw = o.yaw + Math.PI + .12; p.fx = Math.sin(p.yaw); p.fz = Math.cos(p.yaw); p.on = true; p.st = 'talk'; p.sp = 0; return true; }
+  o.st = p.st = 0; p.tie = null; p.e = o.e; p.d = -o.d; p.side = o.side; p.want = o.want; p.o = p.to = o.o; p.nc = []; p.lk = p.ask = p.tn = p.bad = p.lost = p.flee = p.wt = p.ck = 0; p.sk = 0; p.sx = 1e9;
+  if (p.e) { p.s = clamp(o.s + o.d * .92, 0, p.e.len); const a = besideAt(p, p.s, p.side * p.o); p.ox = p.x - a.x; p.oz = p.z - a.z; } else p.ox = p.oz = 0; return true;
+}
 for (let i = 0; i < 26; i++) birds.push({ a: rnd(6.28), r: rnd(12, 60), h: rnd(16, 34), s: rnd(.15, .35), p: rnd(9) });
 function stepLife(dt, P, t) {
   for (const p of walkers) {
-    const far = p.on ? Math.hypot(p.x - P.x, p.z - P.z) : 999; if (far > 135 || p.lost && !inView(p.x, p.z)) { p.on = false; placeWalker(p, P); if (!p.on) continue; }
+    if (p.tie) { if (!stepTied(p, P, t)) continue; if (p.st) { if (!p.tie.sunk) People.show(p, t); continue; } }
+    const far = p.on ? Math.hypot(p.x - P.x, p.z - P.z) : 999; if (far > 135 || p.lost && !inView(p.x, p.z)) { p.on = false; p.st = 0; p.wn = 0; if (walkers.indexOf(p) >= walkers.length * Q.crowd) continue; const fresh = !p.init; placeWalker(p, P); if (!p.on) continue; People.mood(p); if (p.e && !p.e.bw) { const o = p.want + p.so, a = besideAt(p, p.s, p.side * o); if (p.st || walkFree(a.x, a.z, 0)) { p.want = p.o = p.to = o; p.x = a.x; p.z = a.z; } }
+      if (!fresh && (inView(p.x, p.z) || p.st === 'talk' && inView(p.x + Math.sin(p.yaw) * .92, p.z + Math.cos(p.yaw) * .92))) { const q = walkers[walkers.indexOf(p) + 1]; if (q && q.tie === p) q.tie = null; p.on = false; p.st = 0; continue; } }
     stepWalker(p, dt, P, t);
     if (p.e && !(p.ck > t)) { p.ck = t + .4; p.sunk = !p.e.bw && decksAt(p.x, p.z).some(d => d.d < d.hw + .5 && d.h > .15 && d.h < 2.3); } if (p.e && p.sunk) continue; /* not inside a flyover ramp */
-    p.y = lerp(p.y, p.e && p.e.bw ? _o.y + (p.e.c < 5 ? .15 : .03) : p.e && p.e.c < 3 ? groundH(p.x, p.z) : 0, Math.min(1, dt * 10)); p.fx = Math.sin(p.yaw); p.fz = Math.cos(p.yaw); p.ph = (p.ph + p.sp * dt / 1.33) % 1; { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < viewR * .3) People.walk(p, _M.compose(_P.set(p.x, p.y, p.z), _Q.setFromEuler(_E.set(0, p.yaw, 0)), _S.setScalar(.92 + p.who % 9 * .013)), d); }
+    p.y = lerp(p.y, p.e && p.e.bw ? _o.y + (p.e.c < 5 ? .15 : .03) : p.e && p.e.c < 3 ? groundH(p.x, p.z) : 0, Math.min(1, dt * 10)); p.fx = Math.sin(p.yaw); p.fz = Math.cos(p.yaw); People.show(p, t, dt);
   }
-  People.end();
+  People.end(); for (const p of walkers) p.init = 1;
   const nt = timeName === 'Night'; birdM.visible = !nt; birds.forEach((b, i) => { b.a += b.s * dt; const f = Math.sin(t * 9 + b.p); _E.set(0, b.a + Math.PI / 2, .25); birdM.setMatrixAt(i, _M.compose(_P.set(P.x + 40 + Math.sin(b.a) * b.r, b.h + Math.sin(t + b.p), P.z - 40 + Math.cos(b.a) * b.r), _Q.setFromEuler(_E), _S.set(1, f * 2.4, 1))); }); birdM.instanceMatrix.needsUpdate = true;
 }
 /* MRTS train, up and down the raised line */

@@ -6,13 +6,25 @@ const BX = CITY.box.map(v => v / 10), CH = CITY.ch;               // west, south
 
 /* hand made things: vertex colour, plaster and concrete grain, and a glow that switches on at night */
 const propLook = {
-  key: 'prop', tex: ['W', 'WN'], vhead: 'attribute float glow;varying float vG;', vert: 'vG=max(glow,0.);if(glow<0.){float h=dot(position,vec3(2.1,1.3,1.7));\n#ifdef USE_INSTANCING\nh+=instanceMatrix[3].x*3.1+instanceMatrix[3].z;\n#endif\ntransformed+=abs(objectNormal)*-glow*(sin(uT*2.3-h)*.6+sin(uT*4.1-h*1.9)*.3+sin(uT*.7+h)*.4);}', fhead: 'varying float vG;',
-  frag: `vec3 an=abs(wn);vec2 tp=an.y>.6?vWP.xz:an.x>an.z?vWP.zy:vWP.xy;float g1=texture(tW,vec3(tp*vec2(.31,-.31),0.)).g/.37,g2=texture(tW,vec3(tp*vec2(.13,-.13),1.)).g/.215;
-  diffuseColor.rgb*=mix(1.,g1*.55+g2*.5,.8);diffuseColor.rgb*=1.-.28*smoothstep(.55,.8,ns(vec2((vWP.x+vWP.z)*1.4,vWP.y*.16)));pR=.82;pA=.55+.45*smoothstep(0.,2.5,vWP.y);
-  totalEmissiveRadiance+=vColor*vG*uNight*2.2;`
+  key: 'prop', tex: ['W', 'WN'], vhead: 'attribute float glow;varying float vG;flat varying float vKd;', vert: 'vG=glow>50.?0.:max(glow,0.);vKd=glow>50.?glow-100.:glow<0.?9.:0.;if(glow<0.){float h=dot(position,vec3(2.1,1.3,1.7));\n#ifdef USE_INSTANCING\nh+=instanceMatrix[3].x*3.1+instanceMatrix[3].z;\n#endif\ntransformed+=abs(objectNormal)*-glow*(sin(uT*2.3-h)*.6+sin(uT*4.1-h*1.9)*.3+sin(uT*.7+h)*.4);}', fhead: 'varying float vG;flat varying float vKd;',
+  frag: `vec3 an=abs(wn),c=diffuseColor.rgb;vec2 tp=an.y>.6?vWP.xz:an.x>an.z?vWP.zy:vWP.xy,nr=vec2(0.);float ed=length(vWP-cameraPosition),nd=smoothstep(45.,8.,ed)*uMQ,n1=ns(tp*1.3+vWP.y*.2),n2=ns(tp*6.1+3.),n3=ns(tp*23.),bh=0.;int kd=int(vKd+.5);pA=.82+.18*smoothstep(0.,1.,vWP.y);pR=.86;
+  if(kd==0){float g1=texture(tW,vec3(tp*vec2(.31,-.31),0.)).g/.37,g2=texture(tW,vec3(tp*vec2(.13,-.13),1.)).g/.215;c*=mix(1.,g1*.55+g2*.5,.8);if(wn.y<.6)c=mWall(c,vec2(vWP.x+vWP.z,max(vWP.y,0.)),99.,.37,/*age*/.5,pR);else c=mFade(c,.25);if(nd>0.)nr=((texture(tWN,vec3(tp*vec2(.31,-.31),0.)).xy*2.-1.)+(texture(tWN,vec3(tp*vec2(1.1,-1.1),2.)).xy*2.-1.)*.7)*nd;}
+  else if(kd==1){float ch=smoothstep(.79,.84,n2*.3+n3*.4+n1*.26+ns(tp*57.)*.16+.08*smoothstep(.5,0.,vWP.y));c=mix(mFade(c,.12+.2*n1)*(.85+.25*n1),vec3(.1,.047,.025)*(.7+.6*n3),ch*.85);pR=mix(.4+.22*n1,.92,ch);}
+  else if(kd==2){float ru=smoothstep(.7,.84,n2*.35+n3*.25+n1*.35+.15*smoothstep(.6,0.,vWP.y));c=mix(c*(.85+.35*n1),vec3(.12,.06,.03),ru*.6);pM=.6*(1.-ru);pR=.46+.2*n2+.25*ru;}
+  else if(kd==3){c=c*.35+.004;pR=.06+.05*n1;}
+  else if(kd==4){float gr=ns(vec2((vWP.x+vWP.z)*46.,vWP.y*3.1))*.6+ns(vec2((vWP.x-vWP.z)*13.,vWP.y*1.3))*.4;c=mFade(c,.15+.3*n1)*(.62+.7*gr);bh=gr*.0016*nd;pR=.74;}
+  else if(kd==5){c=c*(.8+.4*n1)+.006;pR=.42+.25*n1;}
+  else if(kd==6){c=mix(c,vec3(.78,.55,.22),.5)*(.75+.35*n1);pM=1.;pR=.26+.28*n2;}
+  else if(kd==7){c*=.7+.6*h1(floor(tp*40.));pR=.52;}
+  else if(kd==8){c*=.78+.4*n1;c=mix(c,vec3(.42,.38,.32),smoothstep(.6,.75,n2)*.35);pR=.92;}
+  else{float f=ns(vec2((vWP.x+vWP.z)*7.,vWP.y*1.1)),wv=sin((vWP.x+vWP.z)*1900.)*.5+.5;c=mFade(c,.2+.15*n1)*(.72+.42*f);bh=f*.012*uMQ;pR=.95;}
+  diffuseColor.rgb=mSettle(c,wn.y,tp,kd==3||kd==7?.18:kd==0?.42:.55,pR);
+  totalEmissiveRadiance+=vColor*vG*uNight*2.2;`,
+  norm: 'if(bh>0.)wn=mBump(wn,bh);else if(nd>0.&&kd==0){vec3 pT=abs(wn.y)>.6?vec3(1.,0.,0.):normalize(vec3(wn.z,0.,-wn.x)),pB=abs(wn.y)>.6?vec3(0.,0.,1.):vec3(0.,1.,0.);wn=normalize(wn+(pT*nr.x+pB*nr.y)*.8);}',
+  last: 'if(kd==9){' + THRU('.3') + '}'
 };
 const propMat = std({ vertexColors: true }, propLook);
-const concMat = std({ color: lin('#8d877c') }, { key: 'conc', tex: ['W'], frag: `vec3 an=abs(wn);vec2 tp=an.y>.6?vWP.xz:an.x>an.z?vWP.zy:vWP.xy;diffuseColor.rgb*=texture(tW,vec3(tp*vec2(.3,-.3),2.)).rgb/.23;pA=.7;` });
+const concMat = std({ color: lin('#8d877c') }, { key: 'conc', tex: ['W'], frag: `vec3 an=abs(wn);vec2 tp=an.y>.6?vWP.xz:an.x>an.z?vWP.zy:vWP.xy;diffuseColor.rgb*=texture(tW,vec3(tp*vec2(.3,-.3),2.)).rgb/.23;pR=.88;diffuseColor.rgb=mWall(diffuseColor.rgb,vec2(vWP.x+vWP.z,max(vWP.y,0.)),99.,.61,.6,pR);diffuseColor.rgb=mSettle(diffuseColor.rgb,wn.y,vWP.xz,.4,pR);pA=.92;` });
 
 /* ---------- small mesh builder used for everything hand made ---------- */
 class Maker {
@@ -43,6 +55,8 @@ class Maker {
 }
 
 
+/* every part gets a kind (metal, wood, glass...) from its shape and colour unless it glows */
+{ const add = Maker.prototype.add; Maker.prototype.add = function (g, x, y, z, col, glow = 0, rx = 0, ry = 0, rz = 0) { return add.call(this, g, x, y, z, col, glow || (typeof col === 'string' && MATS.kindOf(g, col) ? 100 + MATS.kindOf(g, col) : 0), rx, ry, rz); }; }
 /* a sheet of cloth between four corners that moves in the wind. free(u, v) says how far each spot may move, in metres. Both sides are drawn */
 Maker.prototype.cloth = function (A, B, C, D, nu, nv, col, free) {
   const P = (u, v) => [0, 1, 2].map(k => lerp(lerp(A[k], B[k], u), lerp(D[k], C[k], u), v)), q = [], w = [];
@@ -128,32 +142,38 @@ const flat = (o, order) => { const m = o.material; m.depthTest = m.depthWrite = 
 const GR = `vec3 gc(float l,vec2 p){return texture(tG,vec3(p,l)).rgb;}vec3 gn(float l,vec2 p){return texture(tGN,vec3(p,l)).rgb;}
 vec3 cg(vec2 p){vec3 a=texture(tG,vec3(p,5.)).rgb;return mix(vec3(dot(a,vec3(.35,.5,.15))),a,.22)*vec3(1.03,1.,.95);}
 vec3 dust(vec2 P){float m=smoothstep(.3,.7,ns(P*.23)*.6+ns(P*1.1+7.)*.4);return mix(gc(2.,P*.31)*vec3(.44,.62,.92),gc(3.,P*.27)*vec3(.82,1.08,1.45),m);}`;
+/* open ground is never one tone: broad pale and dark sweeps, trodden bare earth, dry grass. Every patch is a photograph, and its edge follows the light and dark
+   of the photograph, so it stays sharp up close */
+const GVAR = `vec3 gv(vec3 r,vec2 P,float k){float a=ns(P*.019+9.),b=ns(P*.083+2.),c=ns(P*.9+4.);vec3 e3=gc(3.,P*.61),e6=gc(6.,P*.53);float t3=mLum(e3)/.185,t6=mLum(e6)/.24,t7=mLum(gc(7.,P*.19))/.18;
+ r=mix(vec3(mLum(r))*vec3(1.1,1.,.82),r,1.-.3*k)*mix(1.,.56+.26*a+.24*b,k);
+ r=mix(r,mDust*vec3(1.,.87,.74)*(.25+.75*t3)*(.45+.5*t7),smoothstep(-.02,.14,b*.6+c*.2+a*.2-.49+(t7-1.)*.2-(t6-1.)*.1)*.8*k);
+ r=mix(r,e6*vec3(.44,.50,.42),smoothstep(0.,.18,a*.5+c*.35+(t6-1.)*.24-.5)*.55*k);return r*mix(1.,clamp(.3+.45*t3+.25*t6,.45,1.5),k*.85);}`;
 const GNORM = 'wn=normalize(vec3((nr.x*2.-1.)*nk,1.,(1.-nr.y*2.)*nk));';
-const WETG = 'float pu=smoothstep(.5,.72,ns(P*.21+4.)*.75+ns(P*.9)*.25)*uWet;diffuseColor.rgb*=1.-uWet*.45;pR=mix(pR,.5,uWet*.8);nk*=1.-pu*.95;gPu=pu;gG=1.;';
+const WETG = 'float pu=smoothstep(.44,.66,ns(P*.21+4.)*.75+ns(P*.9)*.25)*uWet;diffuseColor.rgb*=1.-uWet*(.6+.1*pu);pR=mix(pR,mix(.75,.55,uPost),uWet*.85);nk*=1.-pu*.95;gPu=pu;gG=1.;';
 const soil = `vec2 P=vWP.xz;float w=ns(P*.027+3.),b=ns(P*.55+7.),nk=1.;vec3 r=dust(P)*(.72+.5*ns(P*.06));vec3 nr=gn(3.,P*.27);`;
 /* what each plot is, 1 m a dot, 2 km wrapped round: red kind, green metres to the nearest wall x20, blue which way it faces, alpha a number of its own */
 const LAND = (() => { const t = new THREE.DataTexture(new Uint8Array(2000 * 2000 * 4), 2000, 2000, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return { value: t }; })();
-const baseMat = std({}, { key: 'base', tex: ['G', 'GN'], fhead: 'uniform sampler2D tLand;uniform vec2 uLO;' + WLIB + GR, uni: { ...WUNI, tLand: LAND, uLO: { value: new THREE.Vector2(BX[0], -BX[1]) } }, frag: soil + `
+const baseMat = std({}, { key: 'base', tex: ['G', 'GN'], fhead: 'uniform sampler2D tLand;uniform vec2 uLO;' + WLIB + GR + GVAR, uni: { ...WUNI, tLand: LAND, uLO: { value: new THREE.Vector2(BX[0], -BX[1]) } }, frag: soil + `
   pR=.95;vec2 lp=P-uLO;vec4 l0=texture(tLand,lp/2000.);float cl=0.;
   if(l0.r>.0004){vec2 lj=lp+(vec2(ns(P*1.9+3.),ns(P*1.9+21.))-.5)*1.1;vec4 lc=texelFetch(tLand,ivec2(mod(floor(lj),2000.)),0);cl=floor(lc.r*255.+.5);if(cl>.5){float db=l0.g*12.75,an=lc.b*1.5708,tv=lc.a,n5=ns(P*3.1),n6=ns(P*.17+11.);
   vec2 q=mat2(cos(an),-sin(an),sin(an),cos(an))*P;vec3 ds=dust(P);
   float low=smoothstep(1.3,.1,db+n5*.7),dirt=.5;vec3 c5=cg(q*.29+tv*7.);
-    if(cl<1.5){r=c5*mix(2.1,2.9,tv);nr=gn(5.,q*.29);vec2 f=abs(fract(q/vec2(2.7,3.1))-.5);float j=max(smoothstep(.4935,.4975,f.x),smoothstep(.4935,.4975,f.y));r*=1.-.6*j;r*=.74+.42*n6;r=mix(r,r*vec3(.5,.49,.47),smoothstep(.52,.78,ns(P*.7+5.)*.6+n5*.35));dirt=.35;}
+    if(cl<1.5){r=c5*mix(2.7,3.8,tv);nr=gn(5.,q*.29);vec2 f=abs(fract(q/vec2(2.7,3.1))-.5);float j=max(smoothstep(.4935,.4975,f.x),smoothstep(.4935,.4975,f.y));r*=1.-.6*j;r*=.74+.42*n6;r=mix(r,r*vec3(.5,.49,.47),smoothstep(.52,.78,ns(P*.7+5.)*.6+n5*.35));dirt=.35;}
     else if(cl<2.5){vec3 t=gc(4.,q*.42);r=t*mix(vec3(1.75,1.72,1.7),vec3(2.3,1.35,1.05),smoothstep(.45,.6,tv))*(.8+.35*n6);nr=gn(4.,q*.42);nk=1.2;dirt=.32;}
     else if(cl<3.5){vec3 gr=mix(gc(6.,P*.31),gc(6.,P.yx*.09),.4)*vec3(.4,.52,.34);float k=smoothstep(.3,.5,b*.55+n6*.5+.12-low*.25);r=mix(ds*vec3(.55,.5,.45),gr,k);nr=mix(nr,gn(6.,P*.31),k);dirt=0.;}
     else if(cl<4.5){vec3 e4=mix(vec3(dot(ds,vec3(.35,.5,.15))),ds,.5);r=mix(e4*vec3(.86,.8,.72),gc(2.,q*.23)*vec3(.5,.52,.6),.35)*(.8+.3*n6);r*=.93+.12*smoothstep(.3,.7,ns(vec2(q.x*9.,q.y*.8)));r=mix(r,gc(6.,P*.31)*vec3(.4,.5,.34),smoothstep(.42,.6,b*.4+n5*.25+n6*.12+low*.3));dirt=0.;}
     else if(cl<5.5){r=mix(gc(0.,q*.23)*vec3(.5),gc(1.,q*.21)*vec3(.9,.9,.96),n6);nr=gn(1.,q*.21);float bx=abs(fract(q.x/2.6)-.5)*2.6,by=fract(q.y/11.);float m=smoothstep(1.24,1.26,bx)*step(by,.43);m=max(m,smoothstep(.0045,.003,abs(by-.43)));r=mix(r,vec3(.5,.49,.45),m*smoothstep(.3,.6,n5*.5+b*.5)*.8);r*=1.-.35*smoothstep(.62,.8,ns(P*.9+3.));dirt=.4;}
     else if(cl<6.5){r=mix(gc(3.,P*.27)*vec3(.95,1.05,1.2),gc(7.,P*.2)*vec3(1.05,1.1,1.25),n6)*(.82+.25*b);dirt=0.;r=mix(r,gc(6.,P*.31)*vec3(.42,.5,.34),smoothstep(.6,.75,n6*.6+low*.5));}
-    else if(cl<7.5){vec2 s=q/vec2(1.7,.85);s.x+=.5*mod(floor(s.y),2.);vec2 i=floor(s),f=fract(s);float j=step(.012,f.x)*step(.024,f.y);r=cg(q*.5+h1(i)*5.)*mix(1.6,2.6,h1(i+3.))*vec3(1.02,.98,.92)*mix(.4,1.,j);nr=gn(5.,q*.5);dirt=.25;}
-    else if(cl<8.5){if(tv<.45){r=c5*mix(1.9,2.8,fract(tv*9.));nr=gn(5.,q*.29);float j=smoothstep(.4925,.497,abs(fract(q.x/2.2)-.5));r*=1.-.55*j;}
+    else if(cl<7.5){vec2 s=q/vec2(1.7,.85);s.x+=.5*mod(floor(s.y),2.);vec2 i=floor(s),f=fract(s);float j=step(.012,f.x)*step(.024,f.y);r=cg(q*.5+h1(i)*5.)*mix(2.4,3.8,h1(i+3.))*vec3(1.02,.98,.92)*mix(.4,1.,j);nr=gn(5.,q*.5);dirt=.25;}
+    else if(cl<8.5){if(tv<.45){r=c5*mix(3.,4.4,fract(tv*9.));nr=gn(5.,q*.29);float j=smoothstep(.4925,.497,abs(fract(q.x/2.2)-.5));r*=.85-.5*j;}
       else if(tv<.75){vec2 s=q/vec2(1.25,.62),i=floor(s),f=fract(s);float j=step(.014,f.x)*step(.028,f.y);r=mix(vec3(.1,.105,.115),vec3(.21,.2,.185),h1(i+2.))*(.7+.6*gc(5.,q*.5).g/.13*.5)*mix(.45,1.,j);pR=.6;}
-      else{r=c5*vec3(1.75,1.12,.92);nr=gn(5.,q*.29);r*=.7+.4*n6;}
+      else{r=c5*vec3(2.5,1.7,1.4);nr=gn(5.,q*.29);r*=.7+.4*n6;}
       r=mix(r,r*vec3(.45,.43,.4),smoothstep(.5,.8,ns(P*.8+5.)*.6+n5*.35)*.8);dirt=.4;}
     else if(cl<9.5){r=mix(gc(1.,P*.21)*vec3(.95,.93,.95),ds*.8,smoothstep(.35,.7,b*.6+n6*.5));dirt=.3;}
     else{vec2 i=floor(q/.3),f=fract(q/.3);vec3 a=mix(vec3(.42,.36,.28),vec3(.5,.47,.42),step(.5,fract(tv*13.))),c=mix(vec3(.3,.09,.055),vec3(.13,.17,.16),step(.5,fract(tv*29.)));r=mix(a,c,mod(i.x+i.y,2.))*(.85+.25*h1(i))*mix(.55,1.,step(.03,f.x)*step(.03,f.y));nk=.3;nr=vec3(.5,.5,.9);pR=.6;dirt=.2;}
     r=mix(r,ds*.72,dirt*smoothstep(.42,.85,b*.55+n6*.55));
     r*=1.-.45*low*smoothstep(.25,.6,n5*.5+b*.5);if(cl>.5&&(cl<2.5||cl>6.5))r=mix(r,gc(6.,P*.5)*vec3(.3,.4,.25),smoothstep(.62,.78,n5*.55+b*.25+low*.3)*low);}}
-  if(cl<.5){float g=smoothstep(.55,.78,w*.75+b*.35);r=mix(r,gc(6.,P*.3)*vec3(.42,.5,.42),g*.75);float cc=smoothstep(.6,.66,ns(P*.045+40.));r=mix(r,gc(5.,P*.33)*2.6,cc*.7);}
+  if(cl<.5){float g=smoothstep(.55,.78,w*.75+b*.35);r=mix(r,gc(6.,P*.3)*vec3(.42,.5,.42),g*.75);float cc=smoothstep(.6,.66,ns(P*.045+40.));r=mix(r,gc(5.,P*.33)*4.2,cc*.7);r=gv(r,P,1.);}else r=gv(r,P,cl>2.5&&cl<4.5||cl>5.5&&cl<6.5?.8:.3);
   diffuseColor.rgb=r;` + WETG, last: WETLAST, norm: GNORM });
 const baseGround = flat(new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), baseMat), -52); scene.add(baseGround); Mirror.hide.push(baseGround);
 /* murky rivers and tanks, blue-grey sea with surf along the real shoreline */
@@ -178,12 +198,12 @@ const isTank = a => a.t === 1 ? !a.rv : a.t === 0 && a.b.max.x - a.b.min.x < 900
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); mat.side = THREE.DoubleSide; const f = flat(new THREE.Mesh(g, mat), ord); scene.add(f); Mirror.hide.push(f);
   };
   /* sand 2, park 3, wood 4, pitch 5, paved 6: first drawn wins, so the order is top to bottom */
-  mk([4, 3, 5, 6, 2], std({ vertexColors: true }, { key: 'area', tex: ['G', 'GN'], fhead: WLIB + GR, uni: WUNI, frag: soil + `float t=floor(vColor.r*10.+.5),fl=0.;
+  mk([4, 3, 5, 6, 2], std({ vertexColors: true }, { key: 'area', tex: ['G', 'GN'], fhead: WLIB + GR + GVAR, uni: WUNI, frag: soil + `float t=floor(vColor.r*10.+.5),fl=0.;
     if(t<2.5){r=mix(gc(7.,P*.24),gc(7.,P.yx*.071),.45)*vec3(1.42,1.62,2.02)*(.86+.28*ns(P*.05));float gy=dot(r,vec3(.3,.6,.1));r=mix(vec3(gy)*vec3(1.09,1.,.84),r,.45)*(.9+.2*ns(P*31.))*(.93+.14*ns(P*7.));nr=gn(7.,P*.24);nk=1.1;
       float ds=P.x-shoreX(P.y);if(ds>-26.&&ds<30.){float sw=swash(P),wt=smoothstep(-17.,-7.,ds);r*=mix(1.,.5,wt);nk*=1.-wt*.8;fl=wt*.55;float fm=smoothstep(sw-.25,sw+.25,ds);vec4 sf=surf(P,ds);r=mix(r,sf.rgb,fm*smoothstep(sw,1.,ds));float ed=max(smoothstep(.45,.0,abs(ds-sw-.3))*smoothstep(.2,.6,ns(P*5.)*.6+ns(P*17.)*.4),fm*sf.a);r=mix(r,vec3(.7,.72,.7),clamp(ed,0.,.9));fl=max(fl,fm*(1.-clamp(ed,0.,1.)));}}
-    else if(t>5.5){float j=ns(P*.04);r=mix(gc(4.,P*.32)*vec3(1.7,1.85,2.1),gc(5.,P*.27)*3.1,smoothstep(.4,.6,j));nr=mix(gn(4.,P*.32),gn(5.,P*.27),smoothstep(.4,.6,j));r=mix(r,dust(P),smoothstep(.55,.9,b*.5+w*.6)*.6);}
+    else if(t>5.5){float j=ns(P*.04);r=mix(gc(4.,P*.32)*vec3(1.7,1.85,2.1),gc(5.,P*.27)*3.1,smoothstep(.4,.6,j))*.85;nr=mix(gn(4.,P*.32),gn(5.,P*.27),smoothstep(.4,.6,j));r=mix(r,dust(P),smoothstep(.55,.9,b*.5+w*.6)*.6);}
     else{float k=t<3.5?.82:t<4.5?.5:.6;float g=smoothstep(1.-k,1.25-k,w*.5+b*.35+ns(P*.13)*.3);vec3 gr=mix(gc(6.,P*.29),gc(6.,P.yx*.083),.4)*(t<4.5?vec3(.36,.46,.36):vec3(.55,.55,.42));r=mix(r*(t>3.5&&t<4.5?.6:.9),gr,g);nr=mix(nr,gn(6.,P*.29),g);}
-    diffuseColor.rgb=r;pR=.96;gF=fl;` + WETG, last: WETLAST + `if(gF>.01){vec3 wV=normalize(cameraPosition-vWP);float wF=(.02+.98*pow(1.-max(wV.y,0.),5.))*gF*.9;outgoingLight=mix(outgoingLight,refl(vWP,wV,wv(vWP.xz,1.7,vec2(.05,.02))*.03,1.5),wF);}`, norm: GNORM }), -53);
+    r=gv(r,P,t<2.5?.2*(1.-fl):t>5.5?.45:.95);diffuseColor.rgb=r;pR=.96;gF=fl;` + WETG, last: WETLAST + `if(gF>.01){vec3 wV=normalize(cameraPosition-vWP);float wF=(.02+.98*pow(1.-max(wV.y,0.),5.))*gF*.9;outgoingLight=mix(outgoingLight,refl(vWP,wV,wv(vWP.xz,1.7,vec2(.05,.02))*.03,1.5),wF);}`, norm: GNORM }), -53);
   mk([1, 0], waterMat, -54);
 }
 /* streets */
@@ -192,19 +212,25 @@ const roadMat = std({}, {
   frag: `float x=vR.x,s=vR.y,hw=vR.z,L=vR.w,k0=floor(vQ.x+.5),c=mod(k0,10.),ow=step(9.5,k0),on0=step(.01,hw);vec2 P=vWP.xz,P2=mat2(.8,.6,-.6,.8)*P;float e=hw>.01?abs(x)/hw:0.,ed=hw>.01?hw-abs(x):9.,nk=.9;
   float n1=ns(P*.13),n2=ns(P*.9),n3=ns(P*.031+5.),mx=smoothstep(.36,.7,n1*.55+n3*.5);
   vec3 r=mix(gc(0.,P*.23)*vec3(.47,.48,.5),gc(1.,P2*.21)*vec3(1.05,1.04,1.12),mx),nr=mix(gn(0.,P*.23),gn(1.,P2*.21),mx);
-  r*=(.62+.72*clamp(gc(0.,P2*.037).g/.45,0.,1.)+.18*n3)*(c<1.5?.68:c<2.5?.78:.9);pR=.86;
+  r*=(.62+.72*clamp(gc(0.,P2*.037).g/.45,0.,1.)+.18*n3)*(c<1.5?.68:c<2.5?.8:.95);pR=.88;
+  /* two-tone: whole lanes relaid at different times, old ones grey and bleached, new ones dark, with a tarred joint between */
+  float edv=length(vWP-cameraPosition),near=smoothstep(26.,4.,edv)*uMQ;
+  if(on0>.5&&c<3.5){float sx=step(0.,x),sq=(s+sx*17.+(n2-.5)*2.6)/47.,sg=floor(sq),lh=mix(h1(vec2(sg*1.7+sx*9.,c+3.)),h1(vec2((sg+1.)*1.7+sx*9.,c+3.)),smoothstep(.955,1.,fract(sq))),ja=abs(x)+n2*.05;r=mix(r,vec3(mLum(r))*vec3(1.07,1.,.89),.75)*mix(.7,1.,smoothstep(.1,.9,lh));pR+=.05*lh;r*=1.-.5*smoothstep(.07,.03,ja)*step(.42,ns(vec2(s*.3,sx*7.)));}
+  if(near>0.){float g=gc(0.,P*1.37).g/.36,g4=gc(1.,P2*2.3).g/.07;r*=mix(1.,clamp(g*.55+g4*.45,.35,2.),near*.55);nr=mix(nr,(nr+gn(0.,P*1.37)*1.)*.5,near*.6);nk+=.9*near;}
   if(c>2.5){float k=smoothstep(.35,.7,ns(P*.05+9.));r=mix(r*1.12,gc(5.,P*.3)*vec3(3.,2.8,2.5),k*.55);nr=mix(nr,gn(5.,P*.3),k*.5);}
-  if(on0>.5&&c<3.5){float tr=abs(fract(abs(x)/1.75+.25)-.5);r*=1.-.13*smoothstep(.2,.42,tr)*(1.-smoothstep(.8,.95,e));}
+  if(on0>.5&&c<3.5){float tr=abs(fract(abs(x)/1.75+.25)-.5),tk=smoothstep(.2,.42,tr)*(1.-smoothstep(.8,.95,e));r*=1.-.33*tk*(.6+.6*n1);pR-=.07*tk;nk*=1.-.3*tk;
+    /* oil and soot down the middle of the lane, between the wheels */
+    float ol=smoothstep(.16,.02,tr)*smoothstep(.35,.75,ns(vec2(x*3.,s*.23))*.6+n2*.4)*(1.-smoothstep(.8,.95,e));r*=1.-.5*ol;pR-=.03*ol;}
   /* tar patches, trench cuts, manholes */
-  if(on0>.5){vec2 q=vec2((x+40.)/2.3,s/6.1),id=floor(q),f=fract(q);float h=h1(id+c*7.),lo=.08+.3*h1(id+3.),hi=.95-.35*h1(id+5.);if(h<.13){float k=smoothstep(lo,lo+.02,f.y+n2*.03)*(1.-smoothstep(hi,hi+.02,f.y))*smoothstep(.06,.1,f.x+n2*.05)*(1.-smoothstep(.9,.94,f.x));r=mix(r,gc(1.,P*.31)*vec3(.62,.63,.7),k*.85);pR-=k*.12;}
+  if(on0>.5){vec2 q=vec2((x+40.)/2.3,s/6.1),id=floor(q),f=fract(q);float h=h1(id+c*7.),lo=.08+.3*h1(id+3.),hi=.95-.35*h1(id+5.);if(h<.2){float pk=h1(id+31.),n8=ns(P*2.3)*.6+ns(P*7.1)*.4-.5,fx=f.x+n8*.13,fy=f.y+n8*.06,k=smoothstep(lo,lo+.03,fy)*(1.-smoothstep(hi,hi+.03,fy))*smoothstep(.07,.15,fx)*(1.-smoothstep(.85,.93,fx));r=mix(r,r*vec3(.97,.985,1.03)*(pk<.8?.58:.8)*(.55+.45*gc(1.,P*.31).g/.11),k*.85);r*=1.-.35*smoothstep(0.,.35,k)*smoothstep(1.,.65,k);pR-=k*.08;}
     float hs=floor(s/43.),xc=(h1(vec2(hs,c+2.))-.5)*hw*1.2,mh=length(vec2(x-xc,mod(s,43.)-20.));if(c<3.5){r=mix(r,vec3(.055,.05,.047)*(.7+.5*step(.5,fract((P.x+P.y)*9.))),1.-smoothstep(.31,.33,mh));r*=1.-.4*(1.-smoothstep(.0,.06,abs(mh-.36)));}}
   if(on0>.5&&c<3.5){float i=floor(s/57.),z=mod(s,57.),h=h1(vec2(i,c+5.));if(h<.4){float xx=(h1(vec2(i,9.))-.5)*hw*1.1+(z-20.)*(h-.2)*.12,k=smoothstep(14.,17.,z)*(1.-smoothstep(19.+h*22.,24.+h*22.,z));float t=min(abs(x-xx),h<.18?abs(x-xx-1.35):9.);r*=1.-.5*k*smoothstep(.11,.06,t)*(.55+.45*ns(P*7.));}
     vec2 oc=vec2(floor(x/3.),floor(s/5.3)),of=vec2(mod(x,3.),mod(s,5.3))-vec2(.6+1.8*h1(oc+3.),1.+3.3*h1(oc+8.));float od=length(of*vec2(1.2,.8));r*=1.-.42*step(h1(oc+1.),.32)*smoothstep(.34+.25*n2,.05,od);}
-  float ho=smoothstep(.8,.9,ns(P*.31+17.)*.8+n2*.2+gc(0.,P*.6).g*.2-.05)*smoothstep(1.4,2.6,c+n3)*.7;vec3 hd=dust(P);r=mix(r,mix(vec3(dot(hd,vec3(.3,.6,.1))),hd,.55)*.62,ho);nk+=ho;
+  float ho=smoothstep(.8,.9,ns(P*.31+17.)*.8+n2*.2+gc(0.,P*.6).g*.2-.05)*smoothstep(1.4,2.6,c+n3)*.7;vec3 hd=dust(P);r=mix(r,mix(vec3(dot(hd,vec3(.3,.6,.1))),hd,.42)*.36,ho*.8);nk+=ho;
 
   float w=fwidth(x)+.008,ws=fwidth(s)+.01,m=0.,endD=min(s,L-s);
   if(c<2.5&&hw>0.){
-    float on=smoothstep(7.,8.,endD),wear=smoothstep(.2,.62,ns(P*3.1)*.4+ns(P*.23+3.)*.45+gc(0.,P*.7).g*.7);
+    float on=smoothstep(7.,8.,endD),wear=smoothstep(.34,.72,ns(P*3.1)*.36+ns(P*.23+3.)*.5+gc(0.,P*.7).g*.55+ns(P*19.)*.14)*(.72+.28*ns(P*.9+8.));
     float eg=1.-smoothstep(.055,.055+w,abs(abs(x)-hw+.45)),dash=smoothstep(0.,ws,mod(s,9.))*(1.-smoothstep(3.,3.+ws,mod(s,9.)));
     float mid=ow>.5?0.:1.-smoothstep(.06,.06+w,abs(abs(x)-.15));if(c>1.5)mid=ow>.5?0.:(1.-smoothstep(.06,.06+w,abs(x)))*dash;
     float ln=ow>.5?1.-smoothstep(.055,.055+w,abs(x)):1.-smoothstep(.055,.055+w,abs(abs(x)-hw*.52));if(c>1.5&&ow<.5)ln=0.;
@@ -212,22 +238,22 @@ const roadMat = std({}, {
     if(c<1.5&&vQ.y>.5&&L>45.){float z=smoothstep(3.2,3.2+ws,endD)*(1.-smoothstep(6.2,6.2+ws,endD));float q=mod(x+50.,1.);float zb=z*smoothstep(0.,w,q)*(1.-smoothstep(.5,.5+w,q))*step(e,.94);zb=max(zb,smoothstep(7.4,7.4+ws,endD)*(1.-smoothstep(7.75,7.75+ws,endD))*step(e,.94));if(zb>m){mc=vec3(.56,.55,.52);m=zb;}}
     m*=wear*.92;r=mix(r,mc,m);pR-=m*.2;
   }
-  float du=on0*(1.-smoothstep(0.,c<2.5?1.15:.9,ed+n2*1.1-.5))+(c>2.5?.32*smoothstep(.4,.8,n1):.12*smoothstep(.55,.9,n1));du=clamp(du,0.,1.)*(c<1.5?.38:1.);r=mix(r,dust(P)*.92,du*.8);nr=mix(nr,gn(3.,P*.27),du*.8);
+  float du=on0*(1.-smoothstep(0.,c<2.5?1.15:.9,ed+n2*1.1-.5))+(c>2.5?.32*smoothstep(.4,.8,n1):.12*smoothstep(.55,.9,n1));du=clamp(du,0.,1.)*(c<1.5?.38:1.);{vec3 d5=dust(P);r=mix(r,mix(vec3(mLum(d5))*vec3(1.08,1.,.88),d5,.5)*.92,du*.8);}nr=mix(nr,gn(3.,P*.27),du*.8);pR=mix(pR,.96,du);
   diffuseColor.rgb=r;` + WETG, last: WETLAST, norm: GNORM
 });
-const walkMat = std({}, { key: 'walk', tex: ['G', 'GN'], fhead: WLIB + GR, uni: WUNI, frag: soil + 'float k=smoothstep(.35,.6,w*.6+b*.4);r=mix(r*.8,cg(P*.3)*2.2,.35+k*.6);nr=mix(nr,gn(5.,P*.3),k);diffuseColor.rgb=r;pR=.95;' + WETG, last: WETLAST, norm: GNORM });
+const walkMat = std({}, { key: 'walk', tex: ['G', 'GN'], fhead: WLIB + GR, uni: WUNI, frag: soil + 'float k=smoothstep(.35,.6,w*.6+b*.4);r=mix(r*.8,cg(P*.3)*3.3,.35+k*.6);nr=mix(nr,gn(5.,P*.3),k);diffuseColor.rgb=r;pR=.95;' + WETG, last: WETLAST, norm: GNORM });
 {
   const walk = new Ribbon(), road = new Ribbon(), order = EDGES.filter(e => !elevated(e)).sort((a, b) => a.c - b.c);
   for (const e of order) { road.strip(e); if (e.c <= 2) walk.strip(e, 2.1); }
   NODES.forEach(L => { let r = 0, c = 9, x, z; for (const [e, d] of L) if (!elevated(e)) { const k = d > 0 ? 0 : e.n - 1; x = e.x[k]; z = e.z[k]; r = Math.max(r, e.w / 2); c = Math.min(c, e.c); } if (r) { if (c <= 2) walk.disc(x, z, r + 1.8, c); road.disc(x, z, r, c); } });
-  { const a = flat(walk.mesh(walkMat), -56), b = flat(road.mesh(roadMat), -60); scene.add(a, b); Mirror.hide.push(a, b); }
+  { const a = Near.add(flat(walk.mesh(walkMat), -56)), b = Near.add(flat(road.mesh(roadMat), -60)); scene.add(a, b); Mirror.hide.push(a, b); }
 }
 /* lets vehicles and walls sit on the ground, and gives contact shade something to work with */
 { const m = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ colorWrite: false, stencilWrite: true, stencilRef: 2, stencilFunc: THREE.NotEqualStencilFunc })); m.renderOrder = -50; m.frustumCulled = false; scene.add(m); baseGround.userData.d = m; Mirror.hide.push(m, sky, rain); }
 
 /* rail lines on the ground, and the raised MRTS line */
 const railLine = (pts, w, y) => { const n = pts.length / 2, x = [], z = [], cum = [0]; for (let k = 0; k < n; k++) { x.push(pts[k * 2] / 10); z.push(-pts[k * 2 + 1] / 10); if (k) cum.push(cum[k - 1] + Math.hypot(x[k] - x[k - 1], z[k] - z[k - 1])); } return { x, z, cum, n, len: cum[n - 1], w, c: 0, a: 0, b: 0, h: null }; };
-const railMat = std({}, { key: 'rail', tex: ['G', 'GN'], vhead: 'attribute vec4 aR;varying vec4 vR;', vert: 'vR=aR;', fhead: 'varying vec4 vR;' + GR, frag: `vec2 P=vWP.xz;float nk=2.;vec3 nr=gn(0.,P*.9),r=gc(0.,P*.9)*vec3(.62,.52,.44)*(.5+h1(floor(P*7.)));if(mod(vR.y,.65)<.24&&abs(vR.x)<1.3){r=vec3(.2,.185,.17);nk=.2;}if(abs(abs(vR.x)-.84)<.045){r=vec3(.3,.26,.24);pM=.8;pR=.35;nk=0.;}diffuseColor.rgb=r;`, norm: GNORM });
+const railMat = std({}, { key: 'rail', tex: ['G', 'GN'], vhead: 'attribute vec4 aR;varying vec4 vR;', vert: 'vR=aR;', fhead: 'varying vec4 vR;' + GR, frag: `vec2 P=vWP.xz;float nk=2.;vec3 nr=gn(0.,P*.9),r=gc(0.,P*.9)*vec3(.62,.52,.44)*(.5+h1(floor(P*7.)));if(mod(vR.y,.65)<.24&&abs(vR.x)<1.3){r=vec3(.23,.215,.195)*(.75+.5*ns(P*2.1));nk=.2;}float gd=abs(abs(vR.x)-.84);r=mix(r,vec3(.11,.066,.042),smoothstep(.5,.06,gd)*.55);if(vR.x*vR.x<.25)r*=1.-.4*smoothstep(.45,.75,ns(P*.8));if(gd<.05){float hd=1.-smoothstep(.02,.028,gd);r=mix(vec3(.1,.052,.03)*(.7+.6*ns(P*9.)),vec3(.52,.5,.48),hd);pM=hd;pR=mix(.9,.24+.12*ns(P*3.),hd);nk=0.;}diffuseColor.rgb=r;`, norm: GNORM });
 { const R = new Ribbon(); for (const r of CITY.rail) if (!r[0]) R.strip(railLine(r[1], 3.6)); { const f = flat(R.mesh(railMat), -57); scene.add(f); Mirror.hide.push(f); } }
 let MRTS;
 {
@@ -238,7 +264,7 @@ let MRTS;
 }
 
 /* a raised deck with walls; used by flyovers and the MRTS */
-const deckMat = std({ vertexColors: true, side: THREE.DoubleSide }, { key: 'deck', tex: ['W'], frag: `vec3 an=abs(wn);vec2 tp=an.y>.6?vWP.xz:vec2(vWP.x+vWP.z,vWP.y);vec3 ct=texture(tW,vec3(tp*vec2(.27,-.27),2.)).rgb/.225;diffuseColor.rgb*=ct*(1.-.45*smoothstep(.5,.8,ns(vec2((vWP.x+vWP.z)*1.1,vWP.y*.1))));pA=an.y>.6&&wn.y<0.?.8:.8;if(wn.y<-.4)totalEmissiveRadiance+=diffuseColor.rgb*.16*(1.-uNight);` });
+const deckMat = std({ vertexColors: true, side: THREE.DoubleSide }, { key: 'deck', tex: ['W'], frag: `vec3 an=abs(wn);vec2 tp=an.y>.6?vWP.xz:vec2(vWP.x+vWP.z,vWP.y);vec3 ct=texture(tW,vec3(tp*vec2(.27,-.27),2.)).rgb/.225;diffuseColor.rgb*=ct*(1.-.45*smoothstep(.5,.8,ns(vec2((vWP.x+vWP.z)*1.1,vWP.y*.1))));pR=.88;if(an.y<.6)diffuseColor.rgb=mWall(diffuseColor.rgb,vec2(vWP.x+vWP.z,mod(vWP.y,3.2)+1.6),1.6,.23,.75,pR);pA=an.y>.6&&wn.y<0.?.8:.8;if(wn.y<-.4)totalEmissiveRadiance+=diffuseColor.rgb*.16*(1.-uNight);` });
 function deck(E, solid, rail) {
   const p = [], c = [], A = lin('#a8a094'), B = lin('#d9c94a'), K = lin('#33302c');
   const quad = (a, b, d, e, col) => { for (const v of [a, b, d, a, d, e]) { p.push(...v); c.push(col.r, col.g, col.b); } };
@@ -296,8 +322,8 @@ const ZONES = {
   triplicane: { lo: 3, hi: 5, shop: .88, up: [1, 30, 5, 6, 8, 2, 4, 3], g: [22, 21], pal: GRIME.concat(WARMW), tree: .1, sp: ['neem'], ed: 'wall', wall: 0, park: 1, bill: .08, vs: .85 },
   georgetown: { lo: 3, hi: 5, shop: .92, up: [30, 1, 26, 2, 5, 8, 6, 3], g: [18, 22], pal: GRIME, tree: .1, sp: ['neem'], ed: 'wall', wall: 0, park: 1, bill: .07, vs: .95 },
   bazaar: { lo: 2, hi: 4, shop: .7, up: [1, 2, 5, 30, 7, 26, 8], g: [22, 21], pal: BRITE.concat(GRIME), tree: .35, sp: ['neem', 'rain', 'banyan'], ed: 'wall', wall: .2, park: .9, bill: .08, vs: .55 },
-  mount: { lo: 3, hi: 7, shop: .72, up: [39, 26, 32, 31, 39, 2, 38], g: [16, 21], pal: CITYW, tree: .42, sp: ['rain', 'neem', 'cassia'], ed: 'wall', wall: .2, park: .45, bill: .42, vs: .35, big: 1, tall: 1, fill: .85 },
-  office: { lo: 4, hi: 8, shop: .6, up: [39, 23, 25, 32, 31, 24, 39], g: [16, 34, 21], pal: CITYW.concat(STONEW), tree: .5, sp: ['rain', 'neem', 'cassia', 'banyan'], ed: 'wall', wall: .8, park: .25, bill: .3, vs: .1, tall: 1, fill: .55 },
+  mount: { lo: 3, hi: 7, shop: .72, up: [39, 26, 32, 31, 39, 2, 38], g: [16, 21], pal: CITYW, tree: .42, sp: ['rain', 'neem', 'pungai'], ed: 'wall', wall: .2, park: .45, bill: .42, vs: .35, big: 1, tall: 1, fill: .85 },
+  office: { lo: 4, hi: 8, shop: .6, up: [39, 23, 25, 32, 31, 24, 39], g: [16, 34, 21], pal: CITYW.concat(STONEW), tree: .5, sp: ['rain', 'neem', 'pungai', 'banyan'], ed: 'wall', wall: .8, park: .25, bill: .3, vs: .1, tall: 1, fill: .55 },
   central: { lo: 3, hi: 5, shop: .8, up: [26, 1, 31, 30, 2, 39], g: [21, 18], pal: GRIME.concat(CITYW), tree: .25, sp: ['rain', 'neem'], ed: 'wall', wall: .3, park: .6, bill: .14, vs: .7 },
   civic: { lo: 2, hi: 4, shop: .05, up: [31, 1, 26, 38, 1], g: [21, 1, 31], pal: CREAM.concat(CITYW), tree: .6, sp: ['rain', 'neem', 'banyan', 'neem'], ed: 'wall', wall: 1, park: .1, bill: 0, vs: 0 },
   santhome: { lo: 2, hi: 5, shop: .3, up: [31, 1, 26, 39, 2, 7], g: [21, 34, 16], pal: CITYW.concat(CREAM), tree: .7, sp: ['rain', 'banyan', 'neem', 'rain'], ed: 'wall', wall: .9, park: .2, bill: .03, vs: .1 },
@@ -358,7 +384,7 @@ const NEARK = 'float fk=(length(vWP.xz-uDC.xy)-uDC.z+4.)/4.,fh=fract(52.9829189*
 const FACADE = {
   key: 'facade', uni: { uDC }, tex: ['F', 'FN', 'FM', 'W', 'G', 'E', 'EN'], vhead: 'attribute vec4 aF;attribute vec4 aS;varying vec4 vFq;flat varying vec4 vS;', vert: 'vFq=aF;vS=aS;', fhead: 'uniform vec3 uDC;varying vec4 vFq;flat varying vec4 vS;',
   frag: `vec4 vF=vFq;/*cut*/if(vF.w>99.){vF.w-=100.;if(vF.y<${FTOP.toFixed(1)}){` + NEARK + `if(fh>=fk)discard;}}/*end*/
-  vec2 nr2=vec2(0.);vec3 paint=diffuseColor.rgb,fn=vec3(.5,.5,.85);vec2 hp=vec2(vWP.x*abs(wn.z)+vWP.z*abs(wn.x),vWP.y);float fg=0.;pA=.62+.38*smoothstep(0.,4.5,vWP.y);
+  vec2 nr2=vec2(0.);vec3 paint=diffuseColor.rgb,fn=vec3(.5,.5,.85);vec2 hp=vec2(vWP.x*abs(wn.z)+vWP.z*abs(wn.x),vWP.y);float fg=0.;pA=.86+.14*smoothstep(0.,1.5,vWP.y);
   if(vF.z<-2.5){ /* temple wall: red and white stripes, blackened by rain */
     float st=smoothstep(.0,.03,abs(fract(vF.x/1.5)-.5)-.25);vec3 c=mix(vec3(.62,.58,.5),vec3(.36,.075,.05),st);if(vF.y<.7)c=vec3(.2,.17,.14);float g1=texture(tW,vec3(vec2(vF.x,-vF.y)*.33,0.)).g/.37;c*=g1*.6+.4;c*=1.-.6*smoothstep(.5,.85,ns(vec2(vF.x*2.1,vF.y*.4)))*smoothstep(1.,5.,vF.y);diffuseColor.rgb=c;pR=.9;
   }else if(vF.z<-.5){
@@ -372,8 +398,8 @@ const FACADE = {
     /* damp, soot and rain streaks on painted walls */
     float g2=texture(tW,vec3(hp*vec2(.093,-.093)+vS.x*7.,1.)).g/.215,st=ns(vec2(hp.x*3.7+vS.x*50.,hp.y*.22)),st2=ns(vec2(hp.x*.9,hp.y*.35)+vS.x*31.);
     float dirt=.3*smoothstep(.5,.9,st*.6+st2*.5)+.5*smoothstep(1.5,0.,vS.y+.9-vF.y)*smoothstep(.35,.7,st)+.35*smoothstep(1.1,0.,vF.y+st2*.5);dirt*=.2+.95*pow(fract(vS.x*17.3),1.6);
-    a*=mix(1.,g2*.42+.62,m.r*.8);a=mix(a,a*vec3(.33,.3,.27),clamp(dirt,0.,.8)*(.2+.5*m.r));
-    diffuseColor.rgb=a;pR=mix(fn.z,.07,m.g*.9);fg=m.g;pA*=1.;
+    a*=mix(1.,g2*.42+.62,m.r*.8);a=mix(a,a*vec3(.33,.3,.27),clamp(dirt,0.,.8)*(.2+.5*m.r)*(1.-m.r*.75));
+    pR=mix(fn.z,.05,m.g*.95);if(m.r>.02)a=mix(a,mWall(a,vec2(hp.x,vF.y),vS.y-vF.y,vS.x,.12+.88*pow(fract(vS.x*17.3),1.7),pR),m.r);diffuseColor.rgb=a;fg=m.g;pA*=1.;
     float r=h1(vec2(fl+vS.w*7.,vS.x*97.));vec3 lc=r*7.-floor(r*7.)>.4?vec3(1.,.68,.34):vec3(.75,.93,1.);
     if(l>9.5&&l<17.5)totalEmissiveRadiance+=t*uNight*smoothstep(.92,.8,1.-fv+.0)*step(.06,fv)*step(fv,.8)*(1.-m.r)*vec3(1.,.9,.74)*2.4;
     else if(l>.5&&l<22.5||l>25.5)totalEmissiveRadiance+=lc*uNight*step(.52,r)*smoothstep(.55,.9,m.g)*(.35+.5*fract(r*31.));
@@ -418,17 +444,17 @@ const frontMat = std({ vertexColors: true }, {
     float on=step(.52,fract(sd*17.9));vec3 lc=c>.4?vec3(1.,.72,.4):vec3(.8,.93,1.);
     return r*mix(uSky*.62,lc*on*.9,uNight);
   }`,
-  frag: NEARK + `if(fh<fk)discard;wn0=wn;int K=int(vK.x+.5);float sd=vK.y;vec2 u=vU.xy,nr=vec2(0.);vec3 paint=diffuseColor.rgb,V=normalize(vWP-cameraPosition);pA=.62+.38*smoothstep(0.,4.5,vWP.y);float ed=length(vWP-cameraPosition),thin=0.;
+  frag: NEARK + `if(fh<fk)discard;wn0=wn;int K=int(vK.x+.5);float sd=vK.y;vec2 u=vU.xy,nr=vec2(0.);vec3 paint=diffuseColor.rgb,V=normalize(vWP-cameraPosition);pA=.86+.14*smoothstep(0.,1.5,vWP.y);float ed=length(vWP-cameraPosition),thin=0.;
   if(K==0){ /* painted plaster: fine grain, old coats, damp at the foot, soot under ledges. vU.z wall height, vU.w 0 wall 1 trim 2 inside a recess */
     vec3 g=e3(0.,u*.93)/.4,o=e3(1.,u*.31+sd*3.)/.4;float g2=texture(tW,vec3(u*vec2(.093,-.093)+sd*7.,1.)).g/.215,st=ns(vec2(u.x*3.7+sd*50.,u.y*.22)),s2=ns(vec2(u.x*.9,u.y*.35)+sd*31.),ro=pow(fract(sd*17.3),1.6),n5=ns(u*9.+sd*9.);
     vec3 a=paint*mix(vec3(1.),g,.55)*mix(vec3(1.),o,.34);nr=(n3(0.,u*.93).xy*2.-1.)*1.25+(n3(1.,u*.31).xy*2.-1.)*.6;pR=.9;
-    if(vU.w<.5||vU.w>1.5){a*=vec3(1.05,.93,.87)*(g2*.27+.77);float dirt=.3*smoothstep(.5,.9,st*.6+s2*.5)+.55*smoothstep(1.1,0.,u.y+s2*.5);if(vU.w<.5)dirt+=.5*smoothstep(1.5,0.,vU.z+.9-u.y)*smoothstep(.35,.7,st);dirt*=.25+.95*ro;
-      a*=mix(vec3(1.),vec3(.33,.3,.27)*1.35,clamp(dirt,0.,.8)*.7);
+    if(vU.w<.5||vU.w>1.5){a*=(g2*.42+.62);float dirt=.3*smoothstep(.5,.9,st*.6+s2*.5)+.55*smoothstep(1.1,0.,u.y+s2*.5);if(vU.w<.5)dirt+=.5*smoothstep(1.5,0.,vU.z+.9-u.y)*smoothstep(.35,.7,st);dirt*=.25+.95*ro;
+      a*=mix(vec3(1.),vec3(.33,.3,.27)*1.35,clamp(dirt,0.,.8)*.25);a=mWall(a,vec2(vWP.x*abs(wn0.z)+vWP.z*abs(wn0.x),vWP.y),vU.w<.5?vU.z-u.y:9.,sd,.12+.88*pow(fract(sd*17.3),1.7),pR);
       /* flaked patches down to grey render, more on old walls and near the ground */
       float pe=ns(u*vec2(1.1,1.5)+sd*40.)*.42+ns(u*4.3+sd*11.)*.24+n5*.14+ns(u*31.)*.12+ns(u*83.)*.08+(.13+.05*ro)*smoothstep(1.3,0.,u.y);float th=.80-.07*ro,e1=smoothstep(th,th+.02,pe),e2=smoothstep(th-.02,th,pe)-e1;a=mix(a,mix(vec3(.36,.325,.275),paint,.3)*g,e1*.85);a*=1.+e2*.12;nr*=1.+e1;
       /* hairline cracks */
       float ck=abs(ns(u*vec2(.9,1.3)+ns(u*3.)*.35+sd*17.)-.5);a*=1.-.45*smoothstep(.006,.001,ck)*step(.45,ro)*step(.55,ns(u*.4+sd*5.));}
-    else a*=1.-.35*smoothstep(.55,.85,ns(vec2(u.x*2.3,vWP.y*1.3)));
+    else{a=mFade(a,.2)*(1.-.45*smoothstep(.45,.8,ns(vec2(u.x*2.3,vWP.y*1.3))));a=mSettle(a,wn0.y,vWP.xz,.5,pR);if(wn0.y<-.5)a*=.72;}
     if(vU.w>1.5)pA*=.62;diffuseColor.rgb=a;
   }else if(K==1){ /* wood. vU.z 1 bare teak, 0 painted */
     vec3 g=e3(5.,vec2(u.y,u.x)*1.4)/.4;nr=(n3(5.,vec2(u.y,u.x)*1.4).yx*2.-1.)*.8;float w=smoothstep(.62,.75,ns(u*vec2(14.,2.5)+sd*20.)*.6+ns(u*3.)*.4);diffuseColor.rgb=mix(paint*mix(vec3(1.),g,.35),mix(paint,vec3(.17,.09,.045),1.-vU.z)*g,max(vU.z,w*.7));pR=mix(.5,.78,w);
@@ -441,13 +467,13 @@ const frontMat = std({ vertexColors: true }, {
     vec3 g=e3(3.,u*.55);nr=n3(3.,u*.55).xy*2.-1.;pR=.55;diffuseColor.rgb=g*paint*(.75+.4*ns(u*1.9));
     if(vU.z>.5){vec2 k=(u-vec2(vU.w,0.))/.11;k.y-=2.6;vec2 c=fract(k)-.5,i=floor(k);float in0=step(abs(k.x)+abs(k.y),3.6),dt=smoothstep(.13,.08,length(c)),lp=smoothstep(.09,.04,abs(abs(sin(k.x*1.5708))-abs(cos(k.y*1.5708)))*.6);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.79,.75),max(dt,lp)*in0*(.55+.4*ns(u*17.)));}
   }else if(K==6){ /* clay roof tiles */
-    vec3 g=e3(4.,u*.4+sd);nr=(n3(4.,u*.4+sd).xy*2.-1.)*1.3;diffuseColor.rgb=mix(g,vec3(dot(g,vec3(.4,.5,.1))),.25)*paint*(.7+.45*ns(u*.8+sd*7.));diffuseColor.rgb*=1.-.45*smoothstep(.5,.8,ns(vec2(u.x*2.6,u.y*.7)+sd*13.));pR=.85;
+    vec3 g=e3(4.,u*.4+sd);nr=(n3(4.,u*.4+sd).xy*2.-1.)*1.3;diffuseColor.rgb=mix(g,vec3(dot(g,vec3(.4,.5,.1))),.45)*paint*(.6+.55*ns(u*.8+sd*7.));diffuseColor.rgb*=1.-.45*smoothstep(.5,.8,ns(vec2(u.x*2.6,u.y*.7)+sd*13.));pR=.85;
   }else if(K==7){ /* cloth */
     float s=fract(sd*7.7),f=ns(vec2(u.x*9.+sd*40.,u.y*1.4));vec3 c=paint;if(s<.35)c=mix(c,vec3(.7,.66,.58),step(.62,fract(u.y*(s<.18?9.:17.)))*.8);else if(s<.5)c=mix(c,c*.3,step(.5,fract(u.x*11.))*step(.5,fract(u.y*11.)));if(u.y<.07)c=mix(c,vec3(.6,.42,.1),step(.6,s));diffuseColor.rgb=c*(.7+.5*f);nr=vec2((f-.5)*1.3,0.);pR=.95;thin=.28;
   }else if(K==8){ /* leaves */
     diffuseColor.rgb=paint*(.7+.6*h1(floor(vWP.xz*40.)));pR=.6;thin=.5;
   }else if(K==9){ /* rolling shutter */
-    float y=u.y/.085,sl=cos(y*6.2832);nr=vec2(0.,-sl*.75);float w=smoothstep(.55,.8,ns(vec2(u.x*5.+sd*9.,u.y*1.6))*.6+ns(u*19.)*.3+.2*smoothstep(.5,0.,u.y));diffuseColor.rgb=mix(paint*(.72+.28*sin(y*6.2832)),vec3(.16,.07,.035),w*.55);diffuseColor.rgb*=1.-.35*smoothstep(.5,0.,u.y)*ns(u*3.);pR=.55;pM=.2;
+    float y=u.y/.085,sl=cos(y*6.2832);nr=vec2(0.,-sl*.75);float w=smoothstep(.6,.82,ns(vec2(u.x*5.+sd*9.,u.y*1.6))*.45+ns(u*19.)*.3+ns(u*61.)*.14+.2*smoothstep(.5,0.,u.y));diffuseColor.rgb=mix(paint*(.72+.28*sin(y*6.2832)),vec3(.16,.07,.035),w*.55);diffuseColor.rgb*=1.-.35*smoothstep(.5,0.,u.y)*ns(u*3.);pR=.55;pM=.2;
   }else if(K==10){ /* brick */
     vec3 g=e3(2.,u);nr=(n3(2.,u).xy*2.-1.)*1.2;diffuseColor.rgb=g*vec3(1.5,1.12,.95)*(.7+.5*ns(u*.6+sd*9.));pR=.9;
   }else if(K==11){ /* red oxide, or glazed tile when vU.z is 1 */
@@ -589,7 +615,7 @@ function* buildFront(cell) {
   /* packing the numbers is the heavy part: a slice at a time, so no frame waits for it */
   const pack = function* (A, K, m, e) { const o = new K(A.length); for (let i = 0; i < A.length; i++) { o[i] = m ? A[i] * m + e : A[i]; if (i % 24000 === 23999) yield; } yield; return o; };
   const g = new THREE.BufferGeometry(), set = (k, a, w, nm) => g.setAttribute(k, new THREE.BufferAttribute(a, w, nm));
-  set('position', yield* pack(p, Float32Array), 3); set('normal', yield* pack(n, Int8Array, 127, 0), 3, true); set('color', yield* pack(c, Uint8Array, 255, .5), 3, true); set('aU', yield* pack(u, Float32Array), 4); set('aK', yield* pack(k, Float32Array), 2); g.setIndex(new THREE.BufferAttribute(yield* pack(ix, Uint32Array), 1)); g.computeBoundingSphere(); yield;
+  set('position', yield* pack(p, Float32Array), 3); set('normal', yield* pack(n, Int8Array, 127, 0), 3, true); set('color', yield* pack(c, Uint8Array, 255, .5), 3, true); set('aU', yield* pack(u, Float32Array), 4); set('aK', yield* pack(k, Float32Array), 2); g.setIndex(new THREE.BufferAttribute(yield* pack(ix, Uint32Array), 1)); freeUp(g); yield;
   const m = new THREE.Mesh(g, frontMat); m.customDepthMaterial = frontDepth; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
 }
 /* the shader's own dice, in single precision, so both versions pick the same window for a floor */
@@ -638,7 +664,7 @@ function paintSigns() {
     x.textAlign = 'left'; const f = (s, y, px, col, wt) => { x.fillStyle = col; x.font = `${wt} ${px}px "Anek Tamil","Noto Sans Tamil",sans-serif`; x.fillText(s, X + 44, y, 590); }; f(e, Y + 170, 92, dk, 800); f(t, Y + 290, 70, i === 2 ? '#7a0f1e' : '#ffe08a', 700); f(l, Y + 390, 38, dk, 600);
     x.fillStyle = 'rgba(200,190,165,.14)'; x.fillRect(X, Y, 1024, 512); for (let q = 1; q < 4; q++) { x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(X + q * 256, Y, 2, 512); } x.restore();
   });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PHONE ? 2 : 8; signMat = std({ map: t }, { key: 'sign', frag: 'pR=.55;totalEmissiveRadiance+=diffuseColor.rgb*uNight*1.1*step(.35,h1(floor(vWP.xz*.12)));' });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PHONE ? 2 : 8; signMat = std({ map: t }, { key: 'sign', frag: MATS.board(.55) + 'totalEmissiveRadiance+=diffuseColor.rgb*uNight*1.1*step(.35,h1(floor(vWP.xz*.12)));' });
 }
 
 /* extra solid things (landmarks) and extra facade buildings added by hand, by chunk key */
@@ -655,10 +681,10 @@ const LOWK = new Set(['pbike', 'pscoot', 'pmoped', 'pcar', 'pauto', 'cart']);
 const Scatter = {
   /* order inside each draw: near things, then what lies ahead, then what is behind. The eye gets the first two, the close shadow picture only the first, the wide one all */
   K: {}, at: [1e9, 0], dirty: true, fw: [0, 1], NEAR: 110,
-  def(n, parts, r0, r1, cap, o = {}) { const low = o.low || LOWK.has(o.src || n), small = o.col || low || r1 < 200, k = { n, near: low ? 14 : this.NEAR, low, src: o.src || n, r0, r1, cap, c: 0, c1: 0, c2: 0, w: [[], [], []], parts: parts.map(([g, m, sh]) => { const im = new THREE.InstancedMesh(g, m, cap); im.frustumCulled = false; im.castShadow = !!sh; im.receiveShadow = !o.noRecv; im.count = 0; im.onBeforeShadow = (r, q, cm, sc) => { im.count = sc === sun2.shadow.camera ? small ? 0 : k.c : low ? k.c2 : k.c1; }; im.onAfterShadow = () => { im.count = k.c2; }; if (o.col) im.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(im); return im; }), col: o.col }; (this.K[k.src] = this.K[k.src] || []).push(k); },
+  def(n, parts, r0, r1, cap, o = {}) { const low = o.low || LOWK.has(o.src || n), small = o.col || low || r1 < 200, k = { n, near: low ? 14 : 0, low, src: o.src || n, r0, r1, cap, c: 0, c1: 0, c2: 0, w: [[], [], []], parts: parts.map(([g, m, sh]) => { const im = new THREE.InstancedMesh(g, m, cap); im.frustumCulled = false; im.castShadow = !!sh; im.receiveShadow = !o.noRecv; im.count = 0; im.onBeforeShadow = (r, q, cm, sc) => { im.count = sc === sun2.shadow.camera ? small ? 0 : k.c : low ? k.c2 : k.c1; }; im.onAfterShadow = () => { im.count = k.c2; }; if (o.col) im.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(im); return im; }), col: o.col }; (this.K[k.src] = this.K[k.src] || []).push(k); },
   fill(x, z) {
-    const all = Object.values(this.K).flat(), f = cam.matrixWorld.elements; let fx = -f[8], fz = -f[10]; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl; for (const k of all) { k.w = k.w || [[], [], []]; for (const w of k.w) w.length = 0; k.c = 0; k.a = k.parts[0].instanceMatrix.array; k.R1 = typeof k.r1 === 'function' ? k.r1() : k.r1; k.R0 = typeof k.r0 === 'function' ? k.r0() : k.r0; }
-    for (const g of chunks.values()) { const it = g.userData.items; if (!it) continue; for (const n in it) { const ks = this.K[n]; if (!ks) continue; const L = it[n]; for (let i = 0; i < L.length; i += 7) { const dx = L[i] - x, dz = L[i + 2] - z, d = Math.hypot(dx, dz), ahead = dx * fx + dz * fz > d * .2 ? 1 : 2; for (const k of ks) { if (d < k.R0 || d >= k.R1 || k.c >= k.cap) continue; k.w[d < (k.near || this.NEAR) ? 0 : ahead].push(L, i); k.c++; } } } }
+    const nr = { Low: 50, Medium: 80 }[tier] || this.NEAR, all = Object.values(this.K).flat(), f = cam.matrixWorld.elements; let fx = -f[8], fz = -f[10]; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl; for (const k of all) { k.w = k.w || [[], [], []]; for (const w of k.w) w.length = 0; k.c = 0; k.a = k.parts[0].instanceMatrix.array; k.R1 = typeof k.r1 === 'function' ? k.r1() : k.r1; k.R0 = typeof k.r0 === 'function' ? k.r0() : k.r0; }
+    for (const g of chunks.values()) { const it = g.userData.items; if (!it) continue; for (const n in it) { const ks = this.K[n]; if (!ks) continue; const L = it[n]; for (let i = 0; i < L.length; i += 7) { const dx = L[i] - x, dz = L[i + 2] - z, d = Math.hypot(dx, dz), ahead = dx * fx + dz * fz > d * .2 ? 1 : 2; for (const k of ks) { if (d < k.R0 || d >= k.R1 || k.c >= k.cap || k.vn && Math.abs(L[i] * 7.31 + L[i + 2] * 3.77 | 0) % k.vn !== k.vr) continue; k.w[d < (k.near || nr) ? 0 : ahead].push(L, i); k.c++; } } } }
     for (const k of all) {
       const a = k.a, b = k.col && k.parts[0].instanceColor.array; let e = 0; k.c1 = k.w[0].length / 2; k.c2 = k.c1 + k.w[1].length / 2;
       for (const W of k.w) for (let j = 0; j < W.length; j += 2) { const L = W[j], i = W[j + 1], o = e * 16, c = Math.cos(L[i + 3]), s = Math.sin(L[i + 3]), w = L[i + 4], h = L[i + 5]; a[o] = c * w; a[o + 1] = 0; a[o + 2] = -s * w; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = h; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = s * w; a[o + 9] = 0; a[o + 10] = c * w; a[o + 11] = 0; a[o + 12] = L[i]; a[o + 13] = L[i + 1]; if (h < 0) { a[o] = a[o + 2] = a[o + 5] = 0; a[o + 1] = w; a[o + 4] = c * h; a[o + 6] = -s * h; a[o + 13] += .3; } a[o + 14] = L[i + 2]; a[o + 15] = 1; if (k.lean && L[i + 6]) { a[o + 4] = s * h * L[i + 6]; a[o + 6] = c * h * L[i + 6]; } if (b) { const q = k.col[L[i + 6] % k.col.length]; b[e * 3] = q.r; b[e * 3 + 1] = q.g; b[e * 3 + 2] = q.b; } e++; }
@@ -866,7 +892,7 @@ function landAt(x, z) { const a = LANDR.get(ckey(x, z)); if (!a) return 0; const
 /* walls of particular places: centre, radius, colour, kind */
 const WALLS = [[-740, -2475, 95, '#fff', 'none'], [-690, -4320, 80, '#e6e0d0', 'fence'], [2190, -5400, 215, '#8f3f2d', 'wall'], [2050, -4560, 330, '#b9ab90', 'stone'], [-1290, -3520, 190, '#a5523d', 'wall'], [388, -4800, 170, '#f0ede4', 'fence'], [1063, 541, 90, '#efece2', 'wall'], [1500, -2720, 260, '#d9cfba', 'rail'], [-2849, -1762, 170, '#c9b68f', 'wall'], [820, -4840, 150, '#e6e0d0', 'fence']].map(w => [w[0], w[1], w[2], lin(w[3]), w[4]]);
 const NOWIRE = { marina: 1, civic: 1, santhome: 1, office: 1, mount: 1, beachfront: 1 };
-const wireMat = patch(new THREE.MeshBasicMaterial({ color: lin('#1a1917') }), { key: 'wire', basic: true });
+const wireMat = patch(new THREE.MeshBasicMaterial({ color: lin('#1a1917') }), { key: 'wire', basic: true, frag: 'diffuseColor.rgb*=.35+uSky*1.6;' });
 /* is this spot within r metres of what the mesh covers? A street belongs to one block but can reach far beyond it */
 const nearBox = (m, x, z, r) => { const g = m.geometry, b = g.boundingBox || (g.computeBoundingBox(), g.boundingBox); return x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r; };
 const pathMat = std({}, { key: 'path', tex: ['G', 'GN', 'W'], vhead: 'attribute vec3 aK;varying vec3 vK;', vert: 'vK=aK;', fhead: 'uniform sampler2D tAd;varying vec3 vK;' + WLIB + GR, uni: { ...WUNI, tAd: adTex }, frag: `vec2 P=vWP.xz;float b=ns(P*.6),w=ns(P*.05+3.),nk=1.1;vec3 r,nr;
@@ -888,8 +914,8 @@ const pathMat = std({}, { key: 'path', tex: ['G', 'GN', 'W'], vhead: 'attribute 
       else if(kd<7.5){float st=step(.5,fract(q.x/1.1+floor(q.y/.95)*.5)),wr=smoothstep(.3,.62,ns(P*3.)*.5+ns(P*9.)*.5);r=mix(gc(1.,P*.3)*vec3(.7,.7,.76),mix(vec3(.55,.53,.48),vec3(.55,.37,.04),st),wr*step(abs(q.y-.95),.8)*.9);nr=gn(1.,P*.3);da=.15;}
       else{r=cg(q*.31)*2.65;nr=gn(5.,q*.31);float j=smoothstep(.49,.4965,abs(fract(q.x/1.85)-.5));r*=(1.-.55*j)*(.75+.4*w);r*=mix(1.,.6,smoothstep(.55,.8,ns(P*.8)*.6+b*.4));da=.4;}
       r=mix(r,dust(P)*.75,da*smoothstep(.4,.8,b*.6+w*.5));}}
-  else{nr=vec3(.5,.5,.9);vec3 cc=texture(tW,vec3(vK.y*.35,vK.x*.35+vWP.y*.35,2.)).rgb*1.35;float bl=step(.9,mod(vK.y,1.8)),wr=smoothstep(.32,.6,ns(vec2(vK.y*4.,vWP.y*9.+vK.x*6.))*.6+w*.55);vec3 pc=mix(vec3(.035,.034,.033),w>.5?vec3(.55,.38,.05):vec3(.5,.48,.44),bl);if(vK.z>1.1){wr=max(wr,.8-.35*smoothstep(.45,.8,ns(vec2(vK.y*3.,vK.x*5.))*.6+b*.5));pc=mix(vec3(.028),vK.z>1.35?vec3(.6,.42,.05):vec3(.6,.585,.54),step(.5,fract(vK.y/1.6)));}r=mix(cc,pc,wr*.95);r=mix(r,dust(P)*.7,.45*smoothstep(.08,0.,vWP.y)+.15);}
-  diffuseColor.rgb=r;if(vK.z<4.5||vK.z>6.5||vK.z<5.5)pR=.88;` + WETG, last: 'gG*=smoothstep(.8,.95,normalize(vWN).y);' + WETLAST, norm: 'if(vK.z<.5||vK.z>1.5&&vK.z<2.5){' + GNORM + '}' });
+  else{nr=vec3(.5,.5,.9);vec3 cc=texture(tW,vec3(vK.y*.35,vK.x*.35+vWP.y*.35,2.)).rgb*1.35;float bl=step(.9,mod(vK.y,1.8)),wr=smoothstep(.32,.6,ns(vec2(vK.y*4.,vWP.y*9.+vK.x*6.))*.6+w*.55);vec3 pc=mix(vec3(.035,.034,.033),w>.5?vec3(.55,.38,.05):vec3(.5,.48,.44),bl);if(vK.z>1.1){wr=max(wr,.8-.35*smoothstep(.45,.8,ns(vec2(vK.y*3.,vK.x*5.))*.6+b*.5));pc=mix(vec3(.028),vK.z>1.35?vec3(.6,.42,.05):vec3(.6,.585,.54),step(.5,fract(vK.y/1.6)));}{float rb=smoothstep(.5,.68,ns(vec2(vK.y*2.1,vWP.y*26.))*.5+ns(vK.yy*.9)*.5);wr*=.55+.45*smoothstep(.25,.5,ns(vec2(vK.y*11.,vWP.y*21.))*.6+ns(vec2(vK.y*1.3,2.))*.4);r=mix(cc,pc,wr*.95);r*=1.-.45*rb*step(vK.z,1.1);}r=mix(r,dust(P)*.7,.45*smoothstep(.08,0.,vWP.y)+.15);}
+  diffuseColor.rgb=r;if(vK.z<4.5||vK.z>6.5||vK.z<5.5)pR=vK.z<-2.5&&vK.z>-3.5?.62:.88;if(vK.z<.5){float gA=gc(0.,P*1.1).g/.36;r=mix(vec3(mLum(r))*vec3(1.04,1.,.94),r,.7);diffuseColor.rgb=r*mix(1.,gA,.4*uMQ*smoothstep(24.,4.,length(vWP-cameraPosition)))*(1.12+.46*ns(P*.13+31.));}` + WETG, last: 'gG*=smoothstep(.8,.95,normalize(vWN).y);' + WETLAST, norm: 'if(vK.z<.5||vK.z>1.5&&vK.z<2.5){' + GNORM + '}' });
 
 /* ---------- chunks ---------- */
 const chunks = new Map(), colliders = new Map(), EC = {};
@@ -1123,7 +1149,7 @@ function* buildChunk(key) {
       if (kind === 'planter' && wide) { /* each half builds the face on its own side */
         const d = Math.min(a[5], 1.1), yb = .62, da = a[5] - d + .12, db = b[5] - d + .12; const F = (t, off, y) => [t[0] + t[2] * (w0 + off), y, t[1] + t[3] * (w0 + off)];
         kq([F(b, db, y), F(a, da, y), F(a, da, yb), F(b, db, yb)], [-a[2], 0, -a[3]], [[0, b[4], kk], [0, a[4], kk], [.4, a[4], kk], [.4, b[4], kk]]); kq([F(b, db, yb), F(a, da, yb), F(a, a[5], yb), F(b, b[5], yb)], [0, 1, 0], [[0, b[4], 2], [0, a[4], 2], [1, a[4], 2], [1, b[4], 2]]); for (const [t, k] of ends) if (t) { const dd = t === a ? da : db, P4 = [F(t, dd, y), F(t, t[5], y), F(t, t[5], yb), F(t, dd, yb)]; kq(k ? [P4[1], P4[0], P4[3], P4[2]] : P4, [0, .6, 0], [[0, t[4], kk], [0, t[4], kk], [.4, t[4], kk], [.4, t[4], kk]]); }
-        const dd = a[5] - .25; put(r < .55 ? 'bush' : 'bush2', a[0] + a[2] * (w0 + dd), yb - .12, a[1] + a[3] * (w0 + dd), r * 40, .5 + r * .25, .4 + hash(q * 1.7 + e.i) * .35); if (lead && q % 5 === 2 && r < .5) put(['cassia', 'neem', 'cassia', 'coco'][r * 8 | 0], a[0] + a[2] * mid(a), yb, a[1] + a[3] * mid(a), r * 40, .34 + r * .2, .4 + r * .25);
+        const dd = a[5] - .25; put(r < .55 ? 'bush' : 'bush2', a[0] + a[2] * (w0 + dd), yb - .12, a[1] + a[3] * (w0 + dd), r * 40, .5 + r * .25, .4 + hash(q * 1.7 + e.i) * .35); if (lead && q % 5 === 2 && r < .5) put(['pungai', 'neem', 'pungai', 'coco'][r * 8 | 0], a[0] + a[2] * mid(a), yb, a[1] + a[3] * mid(a), r * 40, .34 + r * .2, .4 + r * .25);
       }
       if (lead) {
         const base = wide ? y : 0;
@@ -1259,7 +1285,7 @@ function* buildChunk(key) {
   if (WR.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(WR, 3)); G.add(new THREE.LineSegments(g, wireMat)); }
   /* parked vehicles that ended up in a traffic lane near a junction are taken away again */
   for (const t in items) if (/^p(bike|scoot|moped|car|auto)$/.test(t)) for (let L = items[t], i = 0; i < L.length; i += 7) { const r = nearRoad(L[i], L[i + 2], 0, 6, 0); if (!r || r.out > -1.1) continue; for (let c = cols.length - 1; c >= 0; c--) { const b = cols[c]; if (b.x1 - b.x0 < 4.5 && b.z1 - b.z0 < 4.5 && Math.hypot((b.x0 + b.x1) / 2 - L[i], (b.z0 + b.z1) / 2 - L[i + 2]) < .1) cols.splice(c, 1); } L[i + 4] = L[i + 5] = 0; }
-  const [i, j] = key.split('_'); G.userData = { x: BX[0] + (+i + .5) * CH, z: -(BX[1] + (+j + .5) * CH), fronts: Fronts.file(FR), doors, items, fm: FM, km: typeof KM2 === 'undefined' ? null : KM2, tris: M.ix.length / 3 }; G.children.forEach(c => { c.matrixAutoUpdate = false; }); colliders.set(key, cols); return G;
+  const [i, j] = key.split('_'); G.userData = { x: BX[0] + (+i + .5) * CH, z: -(BX[1] + (+j + .5) * CH), fronts: Fronts.file(FR), doors, items, fm: FM, km: typeof KM2 === 'undefined' ? null : KM2, tris: M.ix.length / 3 }; G.children.forEach(c => { c.matrixAutoUpdate = false; freeUp(c.geometry, c === FM || c === G.userData.km ? ['position'] : []); }); colliders.set(key, cols); return G;
 }
 /* a tree has to stand on open ground: drop any whose trunk is in a wall, a building, a carriageway, under a deck, or on top of another tree.
    Streets reach over block edges, so the blocks around are looked at too, and trees already standing there make way for walls built later */

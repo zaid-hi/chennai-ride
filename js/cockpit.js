@@ -67,13 +67,13 @@ const Seat = (() => {
     if(pt==1){float a=vT.x*430.,b=vT.y*40.;float k=clamp(1.6-fwidth(a)*.8,0.,1.);float d=max(abs(fract(a*.5+b*.25)-.5),abs(fract(a*.5-b*.25)-.5))*2.;d=smoothstep(.45,.75,d);bH=-d*.0006*k;diffuseColor.rgb*=1.-.45*d*k;pR=.72+wear*.15;}
     else if(pt==2){pR=.16+wear*wear*.12;float sp=h1(floor(q*2600.));diffuseColor.rgb*=.9+.35*sp*clamp(1.-fw*1400.,0.,1.);float du=(.35+.65*smoothstep(.3,.9,ns(q*24.)*.5+ns(q*420.)*.5))*.05*clamp(normalize(vWN).y+.25,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.25,.19),du);pR+=du*2.;}
     else if(pt==3){float k=clamp(1.5-fw*1500.,0.,1.);float c=ns(q*620.)*.6+ns(q*1300.)*.4;bH=c*.0003*k+ns(q*90.)*.0004;diffuseColor.rgb*=.82+.35*c*k;pR=.52+.2*wear;}
-    else if(pt==4){float k=clamp(1.4-fw*1900.,0.,1.);bH=ns(q*900.)*.00005*k;pR+=wear*.18;diffuseColor.rgb*=.85+.2*wear;}
+    else if(pt==4){float k=clamp(1.4-fw*1900.,0.,1.);bH=ns(q*900.)*.00005*k;pR+=wear*.18;diffuseColor.rgb*=.85+.2*wear;if(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))<.05)diffuseColor.rgb*=.4;}
     else if(pt==5){float k=clamp(1.3-fw*2600.,0.,1.);float w1=sin((q.x+q.y)*3600.)*.5+.5;diffuseColor.rgb*=.75+.35*mix(.5,w1,k)+.35*(wear-.5);bH=w1*.0002*k+ns(q*28.)*.003;pR=.95;}
-    else if(pt==6){float k=clamp(1.5-fw*2100.,0.,1.);float c=ns(q*1150.);bH=c*.00011*k;diffuseColor.rgb*=.9+.18*c*k+.1*(wear-.5);float du=(.3+.7*smoothstep(.25,.9,ns(q*9.)*.45+ns(q*380.)*.55))*.07*clamp(normalize(vWN).y,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.17,.13),du);pR=clamp(pR+(wear-.5)*.1+du,.1,1.);}
-    else if(pt==7){float k=clamp(1.3-fw*1700.,0.,1.);diffuseColor.rgb*=.9+.12*ns(q*900.)*k+.14*(ns(q*26.)-.5);bH=ns(q*900.)*.00012*k+ns(q*vec2(34.,22.))*.0032+ns(q*vec2(70.,30.)+7.)*.0012;pR=.92;}
+    else if(pt==6){float k=clamp(1.5-fw*2100.,0.,1.);float c=ns(q*1150.);bH=c*.00011*k;diffuseColor.rgb*=.9+.18*c*k+.1*(wear-.5);float du=(.3+.7*smoothstep(.25,.9,ns(q*9.)*.45+ns(q*380.)*.55))*.07*clamp(normalize(vWN).y,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.205,.155),du*2.4);pR=clamp(pR+(wear-.5)*.1+du*1.6,.1,1.);}
+    else if(pt==7){float k=clamp(1.3-fw*1700.,0.,1.);diffuseColor.rgb*=.9+.12*ns(q*900.)*k+.14*(ns(q*26.)-.5);diffuseColor.rgb=mFade(min(diffuseColor.rgb,vec3(.42)),.25);bH=ns(q*900.)*.00012*k+ns(q*vec2(34.,22.))*.0032+ns(q*vec2(70.,30.)+7.)*.0012;pR=.92;}
     else{pR+=(wear-.5)*.12*(1.-pR);}
-    pA=.75;pR=clamp(pR*(1.-uWet*.45),.06,1.);`,
-    norm: NORM, last: `${DASHL}if(vM.w>.5){float g=vM.w<1.5?uGl.x:vM.w<2.5?uGl.y:vM.w<3.5?uGl.z:uGl.w;outgoingLight+=vColor*g;}`
+    if(pt!=1&&pt!=7&&pt!=4&&pM<.5)diffuseColor.rgb=diffuseColor.rgb*.94+vec3(.0125,.012,.0115);pA=.82;pR=clamp(pR*(1.-uWet*.45),.06,1.);`,
+    norm: NORM, last: `if(pt==4&&max(vColor.r,vColor.g)<.05)outgoingLight=mix(vec3(dot(outgoingLight,vec3(.3,.6,.1))),outgoingLight,.35)*.7;${DASHL}if(vM.w>.5){float g=vM.w<1.5?uGl.x:vM.w<2.5?uGl.y:vM.w<3.5?uGl.z:uGl.w;outgoingLight+=vColor*g;}`
   }), 'vT.z');
   const hu = { ...cu };
   const handMat = side => ownShade(std({}, {
@@ -82,17 +82,17 @@ const Seat = (() => {
     frag: `float cav=vH.x*2.-1.,nl=smoothstep(.35,.65,vH.y),pal=smoothstep(.35,.95,vH.z);vec2 q=vL.xz*vec2(1.,.8)+vL.y*vec2(.45,.7);float fw=length(fwidth(q));float k=clamp(1.5-fw*1500.,0.,1.);
     vec3 aN=abs(vR3);float my=smoothstep(.35,.65,aN.y/(aN.x+aN.y+.001));vec2 qa=vL.zy,qb=vL.xz;
     float n1=ns(q*60.),n2=ns(q*210.),n3=mix(ns(qa*1400.),ns(qb*1400.),my),n4=mix(ns(qa*640.+3.),ns(qb*640.+3.),my);
-    vec3 sk=vec3(.178,.080,.041);sk*=.86+.2*n1+.16*n2;sk=mix(sk,vec3(.34,.175,.112),pal*.7);sk=mix(sk,sk*vec3(.62,.5,.46),smoothstep(-.08,-.6,cav)*.75);sk=mix(sk,sk*vec3(.78,.66,.62),smoothstep(.12,.5,cav)*.35);
+    vec3 sk=vec3(.162,.087,.054);sk*=.86+.2*n1+.16*n2;sk=mix(sk,vec3(.30,.175,.125),pal*.7);sk=mix(sk,sk*vec3(.62,.5,.46),smoothstep(-.08,-.6,cav)*.75);sk=mix(sk,sk*vec3(.78,.66,.62),smoothstep(.12,.5,cav)*.35);
     float cr=0.;if(abs(vC)<9.&&nl<.5){float e=exp(-vC*vC*.045),w=vC+(ns(vL.xy*330.)-.5)*1.5;cr=(pow(.5+.5*cos(w*2.4),4.))*e*(1.-pal*.3);sk*=1.-.3*cr*k;sk*=1.-.12*e;}
     float ve=0.;
     vec3 nc=mix(vec3(.40,.205,.15),vec3(.52,.35,.28),smoothstep(.8,1.,vH.y));diffuseColor.rgb=mix(sk*(.93+.14*n3*k),nc,nl);
-    pR=mix(.52+.14*n2-.05*pal,.26,nl);pA=.62+.38*smoothstep(-.5,.05,cav);float bH=((n3*.6+n4*.4)*.00009*k-cr*.0005*k)*(1.-nl)+ve*.0009+n1*.0002;`,
+    pR=mix(.58+.14*n2-.05*pal,.3,nl);pA=.75+.25*smoothstep(-.5,.05,cav);float bH=((n3*.6+n4*.4)*.00009*k-cr*.0005*k)*(1.-nl)+ve*.0009+n1*.0002;`,
     norm: NORM, last: `${DASHL}
     /* light soaking a little way round into the shadow side, as skin does */
     outgoingLight+=diffuseColor.rgb*vec3(1.,.36,.2)*directionalLights[0].color*.026*smoothstep(-.45,.1,dot(normal,directionalLights[0].direction))*smoothstep(.55,.05,dot(normal,directionalLights[0].direction))*uSunK;`
   }), '1.');
   /* what lies between the sun and the seat (roof, trees, buildings) is found on the processor for the soft skin light */
-  const lcdMat = t => std({ map: t }, { key: 'lcd', uni: cu, fhead: 'uniform float uLcd;', frag: 'vec3 eC=diffuseColor.rgb;diffuseColor.rgb=vec3(.006);pR=.1;pA=.55;totalEmissiveRadiance+=eC*uLcd;' });
+  const lcdMat = t => std({ map: t }, { key: 'lcd', uni: cu, fhead: 'uniform float uLcd;', frag: 'vec3 eC=diffuseColor.rgb;{float sm=ns(vWP.xz*31.+vWP.y*47.);diffuseColor.rgb=vec3(.006)+vec3(.016,.014,.011)*sm;pR=.09+.12*sm;}pA=.55;totalEmissiveRadiance+=eC*uLcd;', last: '{vec3 g=max(outgoingLight-totalEmissiveRadiance,0.);outgoingLight=totalEmissiveRadiance+g/(1.+max(g.r,max(g.g,g.b))*9.);}' /* a bright sky may only ever veil the screen, not cover it */ });
   /* mirrors: a real picture behind on High, else a street drawn from the light of the moment, running away from you */
   const mu = { tMir: { value: null }, uMir: { value: 0 }, uRun: { value: 0 }, uSunC: skyU.sunC };
   const mirMat = patch(new THREE.MeshBasicMaterial({}), {
@@ -105,7 +105,13 @@ const Seat = (() => {
     frag: `vec2 r=vU.xy;vec3 mc=uMir>.5?texture2D(tMir,vU.zw).rgb:street(r);diffuseColor.rgb=mc*.86;`
   });
   /* glass you look through: only the shine */
-  const glassMat = new THREE.MeshBasicMaterial({ color: '#dfe9ec', transparent: true, opacity: .035, depthWrite: false, side: THREE.DoubleSide });
+  const glassMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: 5, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201, uniforms: { uSky: U.uSky, uSunD: U.uSunD, uSunC: skyU.sunC, uWet: U.uWet },
+    vertexShader: 'varying vec3 p,w;void main(){p=position;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
+    fragmentShader: `uniform vec3 uSky,uSunD,uSunC;uniform float uWet;varying vec3 p,w;${HASH}void main(){vec3 V=normalize(w-cameraPosition);float a=1e3;for(int i=0;i<2;i++){vec2 c=p.xy-vec2(i==0?-.42:.2,.86);a=min(a,abs(length(c)-.24)-.21);}
+     float film=(.35+.65*smoothstep(.0,.035,a))*(.6+.4*ns(p.xy*9.)+.35*ns(p.xy*vec2(60.,22.))),s=pow(max(dot(V,uSunD),0.),6.);float k=(.016+.03*film)*(1.-uWet*.6);gl_FragColor=vec4(uSky*.8+uSunC*(.1+1.1*s),k);
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+    }` });
 
   /* ---------- hands ---------- */
   let HG = null; const PAR = [1, 2, -1, 2, 2, 2, 2, 2, 7, 8, 3, 10, 11, 4, 13, 14, 5, 16, 17, 6, 19, 20];
@@ -133,7 +139,7 @@ const Seat = (() => {
 /* ---------- the three seats ---------- */
 const Ride = (() => {
   const { V, M4, TM, alongY, Kit, cu, ckMat, lcdMat, mu, mirMat, glassMat, Hand, gripFrame, FLIP } = Seat;
-  const RUB = { c: '#141416', r: .8, pat: 1 }, BLK = { c: '#17181a', r: .42, pat: 6 }, SAT = { c: '#1b1c1e', r: .34, m: .35, pat: 4 }, CHR = { c: '#c9ccd0', r: .13, m: 1 }, ALU = { c: '#a9adb1', r: .3, m: 1, pat: 4 }, CAB = { c: '#0e0e10', r: .5 }, VIN = { c: '#18181a', pat: 3 }, DEN = { c: '#2a3a58', pat: 5 }, SHIRT = { c: '#6b7288', pat: 7 };
+  const RUB = { c: '#141416', r: .8, pat: 1 }, BLK = { c: '#17181a', r: .42, pat: 6 }, SAT = { c: '#1b1c1e', r: .34, m: .35, pat: 4 }, CHR = { c: '#c9ccd0', r: .13, m: 1 }, ALU = { c: '#a9adb1', r: .3, m: 1, pat: 4 }, CAB = { c: '#0e0e10', r: .5 }, VIN = { c: '#18181a', pat: 3 }, DEN = { c: '#2a3a58', pat: 5 }, SHIRT = { c: '#617688', pat: 7 };
   const quad = (mat, pts, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv || [0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; return m; };
   /* a mirror glass: rounded outline, slightly domed. at: its face looks along +z of the matrix, up is +y. side +1 left, -1 right, 0 middle */
   const mirror = (w, h, r, at, side, zoom = 1) => {
@@ -271,7 +277,7 @@ const Ride = (() => {
 
   /* ---- car: right-hand drive ---- */
   function car() {
-    const g = new THREE.Group(), st = new THREE.Group(), DX = -.355, pv = V(DX, .765, .445), b = new Kit(), at = TM; st.position.copy(pv); const tilt = M4().makeRotationX(-1.5708 + .43); g.add(st); const DARK = { c: '#1c1d1f', r: .6, pat: 6, sh: 0 }, MID = { c: '#77736a', r: .8, pat: 7, sh: 0 }, RED = '#8e1a14';
+    const g = new THREE.Group(), st = new THREE.Group(), DX = -.355, pv = V(DX, .765, .445), b = new Kit(), at = TM; st.position.copy(pv); const tilt = M4().makeRotationX(-1.5708 + .43); g.add(st); const DARK = { c: '#1c1d1f', r: .6, pat: 6, sh: 0 }, MID = { c: '#56534c', r: .8, pat: 7, sh: 0 }, RED = '#8e1a14';
     /* wheel, in its own plane: local z faces the driver */
     const wf = lookM(V(0, 0, 0), V(0, .43, -.9)), k = new Kit(), R = .183; k.set({ c: '#151517', pat: 3, sh: 0 }); k.grid(72, 16, (u, v) => { const a = u * 6.283185, c = v * 6.283185, r = .0155 + .0016 * (Math.exp(-Math.pow((Math.abs(Math.sin(a)) - .25) * 6, 2))); return [Math.cos(a) * (R + Math.cos(c) * r), Math.sin(a) * (R + Math.cos(c) * r), Math.sin(c) * r * 1.08, u * 1.15]; }, { at: wf, wrap: true });
     k.set({ ...DARK, pat: 6 }); k.grid(8, 32, (u, v) => { const a = v * 6.283185, q = superR(3, a) * Math.sin(u * 1.5708); return [Math.cos(a) * q * .078, Math.sin(a) * q * .066 - .008, -.012 + .02 * Math.cos(u * 1.5708)]; }, { at: wf, wrap: true }); for (const [x, y, w] of [[1, .012, .017], [-1, .012, .017], [0, -1, .02]]) k.tube([V(x * .055, y === -1 ? -.05 : y * .8, -.012), V(x * .12, y === -1 ? -.12 : y, -.014), V(x * R, y === -1 ? -R : y, 0)], () => [w, .009], { at: wf, nv: 12, up: V(0, 0, 1) }); k.set({ ...ALU, sh: 0 }); k.grid(1, 28, (u, v) => { const a = v * 6.283185; return [Math.cos(a) * (.018 + u * .004), Math.sin(a) * (.018 + u * .004) - .004, .0085]; }, { at: wf, wrap: true, face: V(0, 0, 1) }); st.add(k.mesh());
@@ -327,14 +333,14 @@ const Ride = (() => {
   }
   const FWD = V(0, 0, 1), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _p = V(), _p2 = V();
   /* mirrors: one small picture looking back, shared by all of them */
-  const back = { cam: new THREE.PerspectiveCamera(46, 2, .3, 4000), rt: null, n: 0, far: 180, w: 448, aa: 0 };
+  const back = { cam: new THREE.PerspectiveCamera(46, 2, .3, 4000), rt: null, n: 0, far: 130, w: 384, aa: 0 };
   function mirrorShot(P) {
     if (!back.rt) { back.rt = new THREE.WebGLRenderTarget(back.w, back.w / 2, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: back.aa, stencilBuffer: true }); mu.tMir.value = back.rt.texture; }
     const c = back.cam, y = P.kind === 'bike' ? 1.3 : 1.25; c.position.set(P.x - P.fx * (P.kind === 'car' ? 2.1 : 1.3), P.y + y, P.z - P.fz * (P.kind === 'car' ? 2.1 : 1.3)); c.up.set(0, 1, 0); c.lookAt(c.position.x - P.fx * 10, c.position.y - .3, c.position.z - P.fz * 10); c.updateMatrixWorld();
-    const off = []; for (const q of chunks.values()) if (q.visible && Math.hypot(q.userData.x - P.x, q.userData.z - P.z) > back.far) { q.visible = false; off.push(q); } S.cur.g.visible = false; const A = renderer.shadowMap.autoUpdate, tm = renderer.toneMapping, up0 = U.uPost.value, ry = W.uRY.value.y; W.uRY.value.y = 0; U.uPost.value = 0; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(back.rt); renderer.render(scene, c); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = A; renderer.toneMapping = tm; U.uPost.value = up0; W.uRY.value.y = ry; for (const q of off) q.visible = true; S.cur.g.visible = true;
+    const off = []; for (const q of chunks.values()) if (q.visible && Math.hypot(q.userData.x - P.x, q.userData.z - P.z) > back.far) { q.visible = false; off.push(q); } S.cur.g.visible = false; const A = renderer.shadowMap.autoUpdate, tm = renderer.toneMapping, up0 = U.uPost.value, ry = W.uRY.value.y; W.uRY.value.y = 0; U.uPost.value = 0; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(back.rt); Mirror.small(true); renderer.render(scene, c); Mirror.small(false); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = A; renderer.toneMapping = tm; U.uPost.value = up0; W.uRY.value.y = ry; for (const q of off) q.visible = true; S.cur.g.visible = true;
   }
   /* runs right before the picture is made */
-  const Shot = Post.render; Post.render = function () { if (S.on && S.cur && tier === 'High' && back.n++ % 3 === 0) mirrorShot(P); Shot.call(Post); };
+  const Shot = Post.render; Post.render = function () { if (S.on && S.cur && tier === 'High' && back.n++ % 5 === 0) mirrorShot(P); Shot.call(Post); };
   function seat(kind) { if (!made[kind]) { made[kind] = make[kind](); scene.add(made[kind].g); made[kind].g.visible = false; made[kind].g.traverse(o => { if (o.isMesh) o.castShadow = false; }); } return made[kind]; }
   function signal(d) { S.sig = S.sig === d ? 0 : d; S.sigT = 0; S.blink = 0; S.turned = P.yaw; }
   function update(dt, P, on, thr) {

@@ -48,6 +48,7 @@
   <fieldset><legend>View</legend><div id="pview" class="seg"></div></fieldset>
   <fieldset><legend>Time</legend><div id="ptime" class="seg"></div></fieldset>
   <div class="row"><label class="chk"><input type="checkbox" id="prain"> Rain</label><label class="chk"><input type="checkbox" id="psound" checked> Sound</label><label class="chk"><input type="checkbox" id="pmove" checked> Camera movement</label></div>
+  <div class="row"><label class="chk"><input type="checkbox" id="pblur" checked> Motion blur</label></div>
   <fieldset><legend>Picture quality</legend><div id="pqual" class="seg"></div></fieldset>
   <label class="rng">Traffic <input type="range" id="ptraf" min="0" max="1" step=".05"></label>
   <dl><dt>W A S D or arrows</dt><dd>Ride</dd><dt>Space</dt><dd>Handbrake</dd><dt>H</dt><dd>Horn, traffic moves over</dd><dt>V</dt><dd>Seat, behind or above</dd><dt>Q, E</dt><dd>Indicators</dd><dt>Drag, scroll</dt><dd>Look around, zoom</dd><dt>C</dt><dd>Cruise by itself</dd><dt>M</dt><dd>Map</dd><dt>T, R</dt><dd>Time of day, rain</dd><dt>F</dt><dd>Back to the road</dd><dt>N</dt><dd>Sound</dd></dl>
@@ -64,6 +65,7 @@ addEventListener('error', e => { if (e.target.tagName === 'SCRIPT' || !window.GA
 <script src="data/city.js"></script>
 <script src="data/mapfix.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/mats.js"></script>
 <script src="js/water.js"></script>
 <script src="js/world.js"></script>
 <script src="js/roam.js"></script>

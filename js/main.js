@@ -26,7 +26,7 @@ function dropAt(x, z, yaw, maxC = 3) {
   const o = r.e.ow ? 0 : r.e.w * .24; P.x = _o.x + dz * o; P.z = _o.z - dx * o; P.y = r.h; P.yaw = P.dir = Math.atan2(dx, dz); P.sp = P.vy = P.slide = P.th = P.br = P.steer = P.lean = P.acc = 0; P.fx = dx; P.fz = dz; lead = null; camYaw = P.yaw; P.ck = 1; safe = [P.x, P.z, P.yaw];
   for (const c of cars) if (Math.hypot(c.x - P.x, c.z - P.z) < 14) c.on = false;
 }
-let safe = [0, 0, 0], lead = null, cruise = false, view = clamp(store.get('view', 1) | 0, 0, 2), orb = { a: 0, b: 0, t: 0 }, zoom = 1, mode = 'menu', shake = 0, tGame = 0, camYaw = 0, wet = 0;
+let safe = [0, 0, 0], lead = null, cruise = false, view = clamp(store.get('view', 1) | 0, 0, 2), orb = { a: 0, b: 0, t: 0 }, zoom = 1, mode = 'menu', shake = 0, shT = 0, glance = 0, tGame = 0, camYaw = 0, wet = 0;
 const keys = {};
 function drive(dt) {
   if (P.wash) return;
@@ -41,15 +41,16 @@ function drive(dt) {
     }
   }
   const go = (v, to, up, dn) => v + clamp(to - v, -dn * dt, up * dt); P.th = go(P.th || 0, th, 2.4, 6); P.br = go(P.br || 0, br, 3.6, 7); P.hb = go(P.hb || 0, hb ? 1 : 0, 4, 8);
-  P.steer = lerp(P.steer, st, 1 - Math.exp(-dt * (st ? 5.2 - Math.min(1.6, Math.abs(P.sp) * .06) : 7.5)));
+  P.steer = lerp(P.steer, st, 1 - Math.exp(-dt * (st ? 9 - Math.min(4, Math.abs(P.sp) * .14) : 11)));
   const road = nearRoad(P.x, P.z, P.y), off = !road || road.out > 1.9, top = P.y < -1.2 ? R.top * .16 : off ? R.top * (offT === 2 ? .5 : offT === 0 || offT === 1 ? .22 : .62) : R.top * (1 - rainAmt * .08);
   /* pull and brake build up over a few tenths of a second, and both ease off as the wheels come to rest */
   const s0 = Math.abs(P.sp), ease = .3 + .7 * smooth(0, 2.2, s0); let a = 0; P.held = br && s0 < .12 ? (P.held || 0) + dt : br && P.sp < 0 ? P.held || 0 : 0;
   if (P.th > 0) a += P.sp < -.05 ? R.bk * P.th : R.acc * P.th * Math.max(0, 1 - P.sp / top) * (.55 + .45 * smooth(0, 3, s0));
   if (P.br > 0) { if (P.sp > .05) a -= R.bk * P.br * ease; else if (P.held > .22 || P.sp < -.05) a -= P.sp > -R.rv ? 2.6 * P.br : 0; }
   if (P.hb > 0) a -= Math.sign(P.sp) * 7.5 * P.hb * ease; a -= P.sp * .035 + Math.sign(P.sp) * (1 - P.th) * (th && P.sp < 0 ? 0 : .9) * ease; if (off && P.sp > top) a -= Math.min(14, 3 + (P.sp - top) * 2.2);
+  a -= Math.sign(P.sp) * Math.abs(P.steer) * 1.5 * smooth(4, 14, s0); /* a hard corner costs a little speed, but not at walking pace in narrow streets */
   const was = P.sp; P.sp += a * dt; P.acc = lerp(P.acc || 0, Math.abs(P.sp) < .1 && !P.th ? 0 : a, Math.min(1, dt * 8)); if (!th && Math.abs(P.sp) < .1 && !(P.held > .22)) P.sp = 0; if ((hb || br && was > 0 || th && was < 0) && was * P.sp < 0) P.sp = 0; thr = P.th;
-  const oyaw = P.yaw, odir = P.dir, v = Math.abs(P.sp), tr = R.turn * Math.min(1, v / 5) / (1 + v * v * .0034) * (hb ? 1.45 : 1); P.yaw += P.steer * tr * dt * Math.sign(P.sp || 1);
+  const oyaw = P.yaw, odir = P.dir, v = Math.abs(P.sp), tr = R.turn * Math.min(1, v / 5) / (1 + v * v * .0034) * (hb ? 1.45 : 1); P.tr = tr; P.yaw += P.steer * tr * dt * Math.sign(P.sp || 1);
   const grip = (hb ? 2.2 : 9) * (1 - rainAmt * .45) * (off ? .8 : 1); let sl = P.yaw - P.dir; sl = Math.atan2(Math.sin(sl), Math.cos(sl)); P.dir += sl * Math.min(1, grip * dt); P.slide = Math.abs(sl);
   const ox = P.x, oz = P.z; P.x += Math.sin(P.dir) * P.sp * dt; P.z += Math.cos(P.dir) * P.sp * dt; P.fx = Math.sin(P.yaw); P.fz = Math.cos(P.yaw);
   /* flyovers: climb the ramp, stay between the parapets */
@@ -93,14 +94,17 @@ function poseBody(dt) {
 function camera(dt) {
   const R = RIDES[P.kind], v = Math.abs(P.sp); orb.t -= dt; if (orb.t < 0 && v > 1.5) { orb.a *= Math.exp(-dt * 2.5); orb.b *= Math.exp(-dt * 2.5); }
   if (mode === 'menu') { Ride.S.fresh = 1; const a = P.yaw + 2.55 + Math.sin(tGame * .11) * .35, d = P.kind === 'car' ? 6.6 : 5; cam.fov = 48; const right = innerWidth > 900 ? 1.35 : 0; const tx = P.x + Math.cos(a) * right, tz = P.z - Math.sin(a) * right; cam.position.set(P.x + Math.sin(a) * -d + Math.cos(a) * right * .3, P.y + 1.25, P.z + Math.cos(a) * -d - Math.sin(a) * right * .3); cam.lookAt(tx, P.y + (innerWidth > 900 ? 1.55 : -.2), tz); cam.updateProjectionMatrix(); camYaw = P.yaw; return; }
-  shake *= Math.exp(-dt * 7); let dy = (P.sp < -1 ? P.dir : P.dir) - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, dt * (2.2 + v * .12)); if (view !== 1) { const fov = 60 + Math.min(20, v * .62); cam.fov = Ride.S.fresh ? fov : lerp(cam.fov, fov, Math.min(1, dt * 4)); Ride.S.fresh = 0; } const near = view === 1 ? .1 : .18; if (cam.near !== near) cam.near = near;
+  /* a knock swings the camera in two smooth waves that start from rest, the same on any screen */
+  shT = shake < .01 ? 0 : shT + dt; shake *= Math.exp(-dt * 7); const s1 = Math.sin(shT * 36) * shake * .41, s2 = Math.sin(shT * 27) * shake * .41;
+  /* it follows the way you travel and glances a little into the turn. Not in reverse. Slide and glance ease in together, so a wall that stops or straightens you does not jerk it */
+  const slip = Math.atan2(Math.sin(P.dir - P.yaw), Math.cos(P.dir - P.yaw)); glance = P.steer ? lerp(glance, slip + P.steer * (P.tr || 0) * .06 * smooth(0, 3, P.sp), 1 - Math.exp(-dt * 8)) : slip; let dy = P.yaw + glance - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * (1 - Math.exp(-dt * (5 + v * .12))); if (view !== 1) { const fov = 60 + Math.min(20, v * .62); cam.fov = Ride.S.fresh ? fov : lerp(cam.fov, fov, Math.min(1, dt * 4)); Ride.S.fresh = 0; } const near = view === 1 ? .1 : .18; if (cam.near !== near) cam.near = near;
   if (view === 1) {
-    orb.a = clamp(orb.a, -2, 2); Ride.eye(dt, P, cam, orb, shake);
+    orb.a = clamp(orb.a, -2, 2); Ride.eye(dt, P, cam, orb, 0); if (Ride.S.wob) cam.position.y += s1 * .1;
   } else {
     const far = view === 2 ? 3.4 : 1, a = camYaw + orb.a, D = R.cam * zoom * far * (1 + v * .006), H = R.ch * (view === 2 ? 6.5 : 1) * (.55 + .45 * zoom) + orb.b * D; let k = 1; const hx = P.x, hz = P.z; const sa = Math.sin(a), ca = Math.cos(a), clear = (q, up) => { let m = 1; for (const w of [-.45, 0, .45]) m = Math.min(m, sight(hx, hz, hx - sa * D * q + ca * w, hz - ca * D * q - sa * w, P.y + 1.4, P.y + up)); return m; };
     /* walls behind the rider bring the camera closer. From above it climbs towards straight overhead instead, so it is never inside a roof */
     if (P.y < 3 && view === 0) k = Math.max(.32, clear(1.08, H) * .93); else if (view === 2) for (k of [1, .78, .58, .4, .24, .1]) if (clear(k * 1.06, H + (1 - k) * 5) === 1) break; P.ck = lerp(P.ck || 1, k, k < (P.ck || 1) ? Math.min(1, dt * 14) : Math.min(1, dt * 2)); const d = D * P.ck;
-    cam.position.set(hx - Math.sin(a) * d + (Math.random() - .5) * shake, Math.max(P.y + .5, P.y + H + (view === 2 ? (1 - P.ck) * 5 : 0)), hz - Math.cos(a) * d + (Math.random() - .5) * shake); cam.lookAt(P.x + Math.sin(a) * 3, P.y + 1.25, P.z + Math.cos(a) * 3); cam.rotateZ(P.lean * -.09);
+    cam.position.set(hx - Math.sin(a) * (d + s2) + Math.cos(a) * s1, Math.max(P.y + .5, P.y + H + (view === 2 ? (1 - P.ck) * 5 : 0)), hz - Math.cos(a) * (d + s2) - Math.sin(a) * s1); cam.lookAt(P.x + Math.sin(a) * 3, P.y + 1.25, P.z + Math.cos(a) * 3); cam.rotateZ(P.lean * -.09);
   }
   if (cam.position.y < .4) cam.position.y = .4; cam.updateProjectionMatrix();
 }
@@ -172,12 +176,12 @@ const SEE = { 'Napier Bridge': [1779, -3290], 'Chettinad Vidyashram': [180, 2262
 function visit(l) { const s = SEE[l.n] || [l.x, l.z]; teleport(s[0], s[1], s.length > 2 ? [s[2], s[3]] : [l.x, l.z]); }
 function teleport(x, z, to) {
   x = clamp(x, BX[0] + 60, BX[2] - 60); z = clamp(z, -BX[3] + 60, -BX[1] - 60); show(null); cruise = false; $('fade').className = 'on';
-  setTimeout(() => { putAt(x, z); if (to && Math.hypot(to[0] - P.x, to[1] - P.z) > 4) { P.yaw = P.dir = Math.atan2(to[0] - P.x, to[1] - P.z); P.fx = Math.sin(P.yaw); P.fz = Math.cos(P.yaw); safe = [P.x, P.z, P.yaw]; } camYaw = P.yaw; orb.a = orb.b = 0; hudT = 0; for (const c of cars) { c.on = false; if (Math.random() < density) spawnCar(c, P.x, P.z, true); } $('fade').className = ''; toast(streetAt(P.x, P.z, P.y).en); }, 260);
+  setTimeout(() => { putAt(x, z); if (to && Math.hypot(to[0] - P.x, to[1] - P.z) > 4) { P.yaw = P.dir = Math.atan2(to[0] - P.x, to[1] - P.z); P.fx = Math.sin(P.yaw); P.fz = Math.cos(P.yaw); safe = [P.x, P.z, P.yaw]; } camYaw = P.yaw; orb.a = orb.b = 0; hudT = 0; for (const c of cars) { c.on = false; if (Math.random() < density * Q.crowd) spawnCar(c, P.x, P.z, true); } $('fade').className = ''; toast(streetAt(P.x, P.z, P.y).en); }, 260);
 }
 
 /* street name boards on posts at the junctions around you. They turn to face you and skip the street you are on */
 const JN = []; NODES.forEach(L => { if (L.length < 3) return; const [e, d] = L[0], k = d > 0 ? 0 : e.n - 1; if (L.some(q => q[0].nm >= 0 && !q[0].fly)) JN.push({ x: e.x[k], z: e.z[k], L }); });
-const BOARDS = Array.from({ length: 12 }, () => { const cv = document.createElement('canvas'); cv.width = 640; cv.height = 160; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const g = new THREE.Group(), b = new THREE.Mesh(new THREE.PlaneGeometry(2.5, .625), std({ map: t }, { key: 'brd', frag: 'pR=.45;totalEmissiveRadiance+=diffuseColor.rgb*(uNight*.5+uHead*.0);' })); b.position.set(0, 2.45, .07); const p = new Maker(); for (const s of [-1, 1]) p.cyl(.035, .035, 2.8, s * .95, 1.4, 0, '#6f7478', 6); g.add(b, p.mesh()); g.visible = false; scene.add(g); return { g, cv, t, nm: -1 }; });
+const BOARDS = Array.from({ length: 12 }, () => { const cv = document.createElement('canvas'); cv.width = 640; cv.height = 160; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const g = new THREE.Group(), b = new THREE.Mesh(new THREE.PlaneGeometry(2.5, .625), std({ map: t }, { key: 'brd', frag: MATS.board(.4, .04) + 'totalEmissiveRadiance+=diffuseColor.rgb*(uNight*.5+uHead*.0);' })); b.position.set(0, 2.45, .07); const p = new Maker(); for (const s of [-1, 1]) p.cyl(.035, .035, 2.8, s * .95, 1.4, 0, '#6f7478', 6); g.add(b, p.mesh()); g.visible = false; scene.add(g); return { g, cv, t, nm: -1 }; });
 let boardT = 0;
 function stepBoards(dt) {
   for (const b of BOARDS) if (b.g.visible) b.g.rotation.y = Math.atan2(cam.position.x - b.g.position.x, cam.position.z - b.g.position.z); if ((boardT -= dt) > 0) return; boardT = .4;
@@ -200,11 +204,11 @@ let hudT = 0;
 function show(id) { for (const s of ['start', 'pause', 'mapv']) $(s).hidden = s !== id; $('hud').hidden = !!id && id !== 'mapv'; mode = id === 'start' ? 'menu' : id ? 'pause' : 'ride'; P.live = mode === 'ride'; if (!id) padSize(); if (id === 'mapv') { openMap(); list(); $('mapx').focus(); } if (id === 'pause') { syncPause(); $('resume').focus(); } for (const k in keys) keys[k] = false; if (id) { cardT = toastT = 0; $('card').className = $('toast').className = ''; } }
 const radios = (id, name, items, cur, fn) => { $(id).innerHTML = items.map(o => `<label><input type="radio" name="${name}" value="${o.v}" id="${name}-${o.v}" ${o.v === cur ? 'checked' : ''}><span>${o.h}</span></label>`).join(''); $(id).onchange = e => fn(e.target.value); };
 const saveOpt = () => store.set('opt', opt);
-function gotoArea(id) { noCard(); opt.area = id; saveOpt(); const s = STARTS.find(q => q.id === id), [x, z] = geo(...s.p); dropAt(x, z, s.h === 0 ? Math.PI : Math.PI - s.h); streamChunks(P.x, P.z, 1500); for (const c of cars) { c.on = false; if (Math.random() < density) spawnCar(c, P.x, P.z, true); } for (const w of walkers) { w.on = false; w.init = 0; } }
+function gotoArea(id, ms = 1500) { noCard(); opt.area = id; saveOpt(); const s = STARTS.find(q => q.id === id), [x, z] = geo(...s.p); dropAt(x, z, s.h === 0 ? Math.PI : Math.PI - s.h); streamChunks(P.x, P.z, ms); for (const c of cars) { c.on = false; if (Math.random() < density * Q.crowd) spawnCar(c, P.x, P.z, true); } for (const w of walkers) { w.on = false; w.init = 0; } }
 const times = Object.keys(TIMES).map(t => ({ v: t, h: t }));
 function pickTime(t) { opt.time = t; saveOpt(); setTime(t); } function pickRain(r) { opt.rain = rainOn = r; saveOpt(); }
 const QN = ['Auto', 'High', 'Medium', 'Low'].map(v => ({ v, h: v }));
-function syncPause() { radios('pqual', 'pqual', QN, quality, v => { quality = v; store.set('quality', v); setTier(v === 'Auto' ? (PHONE ? 'Low' : 'High') : v); }); radios('ptime', 'ptime', times, opt.time, pickTime); $('prain').checked = rainOn; $('psound').checked = Snd.on; $('pmove').checked = Ride.S.wob; radios('pview', 'pview', [['1', 'Seat'], ['0', 'Behind'], ['2', 'Above']].map(([v, h]) => ({ v, h })), String(view), v => setView(+v)); $('ptraf').value = density; radios('pride', 'pride', Object.keys(RIDES).map(k => ({ v: k, h: RIDES[k].n })), P.kind, k => { opt.ride = k; saveOpt(); setRide(k); }); }
+function syncPause() { radios('pqual', 'pqual', QN, quality, v => { quality = v; store.set('quality', v); if (v === 'Auto') { store.set('auto', null); Auto.up = 0; Auto.wait = 2.5; } setTier(v === 'Auto' ? (PHONE ? 'Low' : 'Medium') : v); }); radios('ptime', 'ptime', times, opt.time, pickTime); $('prain').checked = rainOn; $('psound').checked = Snd.on; $('pmove').checked = Ride.S.wob; $('pblur').checked = opts.blur; $('pblur').parentElement.hidden = !Q.blur; $('pblur').disabled = !Ride.S.wob; radios('pview', 'pview', [['1', 'Seat'], ['0', 'Behind'], ['2', 'Above']].map(([v, h]) => ({ v, h })), String(view), v => setView(+v)); $('ptraf').value = density; radios('pride', 'pride', Object.keys(RIDES).map(k => ({ v: k, h: RIDES[k].n })), P.kind, k => { opt.ride = k; saveOpt(); setRide(k); }); }
 function list() { $('lms').innerHTML = LM.map((l, i) => `<li><button data-i="${i}" class="${found.has(l.n) ? 'f' : ''}"><b>${esc(l.n)}</b><span lang="ta">${esc(l.ta)}</span></button></li>`).join(''); $('mcount').textContent = found.size + ' of ' + LM.length + ' found'; }
 $('lms').onclick = e => { const b = e.target.closest('button'); if (b) { visit(LM[b.dataset.i]); } };
 function begin() { if (!ready) return; Snd.start(); show(null); $('go').blur(); $('help').className = 'on'; setTimeout(() => $('help').className = '', 9000); }
@@ -220,7 +224,7 @@ addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', (
 { const v = $('view'); let d = null; v.onpointerdown = e => { d = [e.clientX, e.clientY]; v.setPointerCapture(e.pointerId); }; v.onpointermove = e => { if (!d || mode !== 'ride') return; orb.a -= (e.clientX - d[0]) * .006; orb.b = clamp(orb.b + (e.clientY - d[1]) * .004, -.3, 1.2); orb.t = 1.6; d = [e.clientX, e.clientY]; }; v.onpointerup = v.onpointercancel = () => d = null; v.addEventListener('wheel', e => { zoom = clamp(zoom * (1 + Math.sign(e.deltaY) * .08), .6, 2.6); }, { passive: true }); }
 for (const b of document.querySelectorAll('#touch button')) { const set = v => e => { e.preventDefault(); keys[b.dataset.k] = v; }; b.onpointerdown = set(true); b.onpointerup = b.onpointercancel = b.onpointerleave = set(false); b.oncontextmenu = e => e.preventDefault(); }
 const padSize = () => { const t = $('touch').getBoundingClientRect(); Ride.S.pad = t.height ? (innerHeight - t.top) / innerHeight : 0; }; addEventListener('resize', padSize);
-$('go').onclick = begin; $('resume').onclick = () => show(null); $('pmap').onclick = () => show('mapv'); $('mapx').onclick = () => show(null); $('phome').onclick = () => { cruise = false; $('hud').hidden = true; startScreen(); show('start'); }; $('bmenu').onclick = () => show('pause'); $('bmap').onclick = () => show('mapv'); $('prain').onchange = e => pickRain(e.target.checked); $('psound').onchange = e => Snd.mute(e.target.checked); $('pmove').onchange = e => Ride.setWob(e.target.checked); $('ptraf').oninput = e => { density = +e.target.value; store.set('density', density); let n = 0; for (const c of cars) if (c.on && ++n > cars.length * density) c.on = false; }; $('rain').onchange = e => pickRain(e.target.checked); addEventListener('resize', () => { if (!$('mapv').hidden) bigMap(); });
+$('go').onclick = begin; $('resume').onclick = () => show(null); $('pmap').onclick = () => show('mapv'); $('mapx').onclick = () => show(null); $('phome').onclick = () => { cruise = false; $('hud').hidden = true; startScreen(); show('start'); }; $('bmenu').onclick = () => show('pause'); $('bmap').onclick = () => show('mapv'); $('prain').onchange = e => pickRain(e.target.checked); $('psound').onchange = e => Snd.mute(e.target.checked); $('pblur').onchange = e => { opts.blur = e.target.checked; store.set('blur', opts.blur); }; $('pmove').onchange = e => { $('pblur').disabled = !e.target.checked; Ride.setWob(e.target.checked); }; $('ptraf').oninput = e => { density = +e.target.value; store.set('density', density); let n = 0; for (const c of cars) if (c.on && ++n > cars.length * density) c.on = false; }; $('rain').onchange = e => pickRain(e.target.checked); addEventListener('resize', () => { if (!$('mapv').hidden) bigMap(); });
 function startScreen() {
   radios('areas', 'area', STARTS.map(s => ({ v: s.id, h: `<b>${esc(s.n)}</b><i lang="ta">${esc(s.ta)}</i><small>${esc(s.d)}</small>` })), opt.area, gotoArea); radios('rides', 'ride', Object.keys(RIDES).map(k => ({ v: k, h: RIDES[k].n })), P.kind, k => { opt.ride = k; saveOpt(); setRide(k); }); radios('times', 'time', times, opt.time, pickTime); $('rain').checked = rainOn;
 }
@@ -247,14 +251,17 @@ function loop(t) {
   const fail = e => { console.error(e); $('go').textContent = 'Could not load. Reload to try again'; };
   try {
     Load.on = p => { $('bar').style.width = 6 + p * 84 + '%'; }; if (!TIMES[opt.time]) opt.time = 'Evening'; if (!RIDES[opt.ride]) opt.ride = 'bike'; if (!STARTS.some(s => s.id === opt.area)) opt.area = 'marina'; timeName = opt.time; rainOn = !!opt.rain; density = store.get('density', .85);
-    const S = PHONE ? 512 : 1024, F = PHONE ? 256 : 512, g8 = s => Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(i => img(`assets/g/g${i}_${s}.webp`))), w4 = s => Promise.all([0, 1, 2, 3].map(i => img(`assets/g/w${i}_${s}.webp`))), one = l => l.map(i => ({ i, c: 1, r: 1 }));
+    const S = PHONE ? 512 : 1024, F = PHONE ? 256 : 512, g8 = s => Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(i => img(`assets/g/g${i}_${s}.webp`))), w4 = s => Promise.all([0, 1, 2, 3, 4, 5].map(i => img(`assets/g/w${i}_${s}.webp`))), one = l => l.map(i => ({ i, c: 1, r: 1 }));
     const fonts = Promise.race([Promise.all([document.fonts.load('700 40px "Anek Tamil"', 'டீ கடை'), document.fonts.load('800 40px "Anek Tamil"', 'TEA')]), new Promise(r => setTimeout(r, 4000))]).catch(() => { });
-    const [gc, gn, wc, wn, fc, fn, fm] = await Promise.all([g8('c'), g8('n'), w4('c'), w4('n'), img('assets/f/c.webp'), img('assets/f/n.webp'), img('assets/f/m.webp'), wantSky(), fonts, loadLife(), Seat.load(), ...Object.keys(VEH).map(loadVeh)]);
-    T.G.value = layers(one(gc), S, true); T.GN.value = layers(one(gn), S, false); T.W.value = layers(one(wc), S / 2, true); T.WN.value = layers(one(wn), S / 2, false); for (const [k, i, sr] of [['F', fc, true], ['FN', fn, false], ['FM', fm, false]]) T[k].value = layers([{ i, c: 8, r: 5 }], k === 'FM' ? F / 2 : F, sr);
-    paintSigns(); paintMap(); startLife(); setTier(tier); setTime(opt.time, true); setRide(opt.ride); await new Promise(r => setTimeout(r, 20)); gotoArea(opt.area); startScreen(); $('bar').style.width = '97%'; $('go').textContent = 'Warming up';
-    step(.02); await Post.prep().catch(e => console.warn(e));
+    const gets = Promise.all([g8('c'), g8('n'), w4('c'), w4('n'), img('assets/f/c.webp'), img('assets/f/n.webp'), img('assets/f/m.webp'), wantSky(), fonts, loadLife(), Seat.load(), ...Object.keys(VEH).filter(k => !LATER.includes(k)).map(loadVeh)]); gets.catch(() => { });
+    /* while the pictures arrive: build the streets and start on their shaders, which take longest of all */
+    await wantSky(); setTier(tier); setTime(opt.time, true); gotoArea(opt.area); Post.prep().catch(() => { });
+    const [gc, gn, wc, wn, fc, fn, fm] = await gets;
+    T.G.value = layers(one(gc), S, true); T.GN.value = layers(one(gn), S, false); T.W.value = layers(one(wc), S, true); T.WN.value = layers(one(wn), S / 2, false); for (const [k, i, sr] of [['F', fc, true], ['FN', fn, false], ['FM', fm, false]]) T[k].value = layers([{ i, c: 8, r: 5 }], k === 'FM' ? F / 2 : F, sr);
+    paintSigns(); paintMap(); startLife(); setTime(opt.time, true); setRide(opt.ride); await new Promise(r => setTimeout(r, 20)); gotoArea(opt.area, 250); startScreen(); $('bar').style.width = '97%'; $('go').textContent = 'Warming up';
+    step(.02); { const p = Post.prep().catch(e => console.warn(e)); await Post.load(); await p; }
     for (let i = 0, g = renderer.getContext(), b = new Uint8Array(4); i < 4; i++) { await new Promise(r => setTimeout(r, 30)); step(.02); Post.render(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } // the first frames compile shaders and upload textures: finish that behind the loading bar
-    $('bar').style.width = '100%'; ready = true; $('go').disabled = false; $('go').textContent = 'Start riding'; $('load').hidden = true; requestAnimationFrame(t => { last = t; loop(t); });
+    $('bar').style.width = '100%'; ready = true; $('go').disabled = false; $('go').textContent = 'Start riding'; $('load').hidden = true; requestAnimationFrame(t => { last = t; loop(t); }); loadLater();
   } catch (e) { fail(e); }
 })();
 window.GAME = { P, opt, step, cars, renderer, cam, scene, show, begin, teleport, putAt, dropAt, keys, setView, cruise: v => { cruise = v; lead = null; }, chunks, setTime, rain: r => { rainOn = r; }, info: () => ({ ...renderer.info.render, ms: Auto.ms, tier, dprK, gpu: GPU, frames: fpsN, prog: renderer.info.programs.length, tex: renderer.info.memory }) };

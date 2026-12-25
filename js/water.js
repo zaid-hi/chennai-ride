@@ -12,12 +12,12 @@ const WLIB = `uniform sampler2D tWv,uRT,tS0,tS1,tShore;uniform mat4 uRM;uniform 
 vec2 wv(vec2 q,float s,vec2 d){return texture2D(tWv,q/s+d*uT).rg*2.-1.;}
 vec2 wv2(vec2 q,float s,vec2 d){mat2 m=mat2(.77,.64,-.64,.77);return (texture2D(tWv,m*q/s+d*uT).rg*2.-1.)*m;}
 vec3 skyT(sampler2D t,float o,vec3 v,float l){float u=atan(v.z,v.x)/6.28318531+.5+o;vec2 p=vec2(u,(.5-asin(clamp(v.y,.004,1.))/3.14159265)/.53);vec3 e=pow(textureLod(t,p,l).rgb,vec3(2.2));return e/max(1.-e,.09);}
-vec3 skyR(vec3 v,float l){vec3 c=mix(skyT(tS0,uSk.x,v,l)*uSk.z,skyT(tS1,uSk.y,v,l)*uSk.w,uSkK);float q=dot(c,vec3(.3,.6,.1)),w=smoothstep(.02,.32,(c.b-c.r)/max(c.b,.01));c=mix(c*1.12,vec3(q)*vec3(.48,.93,1.62)*1.1+vec3(.0,.05,.16),w*.8*(1.-uNight));
+vec3 skyR(vec3 v,float l){vec3 c=mix(skyT(tS0,uSk.x,v,l)*uSk.z,skyT(tS1,uSk.y,v,l)*uSk.w,uSkK);float q=dot(c,vec3(.3,.6,.1)),w=smoothstep(.02,.32,(c.b-c.r)/max(c.b,.01));c=mix(c*1.12,vec3(q)*vec3(.48,.93,1.62)*1.1+vec3(.0,.05,.16),w*.8*(1.-uNight)*(1.-uWet));c=mix(c,vec3(q)*vec3(.94,1.,1.06),uWet*.85);
  vec3 h=mix(uFogC,uFogS,pow(max(dot(v,uSunD),0.),4.)*.75);return mix(c,h,max(exp(-v.y*22.)*.93,exp(-v.y*5.)*.42*(1.-uNight)));}
 /* what a flat wet surface shows. V points to the eye, sl is the slope of the ripples */
 vec3 refl(vec3 p,vec3 V,vec2 sl,float l){vec3 n=normalize(vec3(-sl.x,1.,-sl.y)),r=reflect(-V,n);r.y=max(abs(r.y),.012);r=normalize(r);vec3 c=skyR(r,l+1.);
- if(uRY.y>.5&&abs(p.y-uRY.x)<.25){vec4 q=uRM*vec4(p.x,uRY.x,p.z,1.);vec2 h=normalize(V.xz+1e-5),u=q.xy/q.w+vec2(dot(sl,vec2(-h.y,h.x))*(V.y*1.1+.08),dot(sl,h))*.95;
-  vec4 t=textureLod(uRT,clamp(u,.002,.998),l);c=c*(1.-t.a)+t.rgb;}
+ float rk=uRY.y*smoothstep(1.1,.12,abs(p.y-uRY.x));if(rk>.002){vec4 q=uRM*vec4(p.x,uRY.x,p.z,1.);vec2 h=normalize(V.xz+1e-5),u=q.xy/q.w+vec2(dot(sl,vec2(-h.y,h.x))*(V.y*1.1+.08),dot(sl,h))*.95;
+  vec4 t=textureLod(uRT,clamp(u,.002,.998),l);c=mix(c,c*(1.-t.a)+t.rgb,rk);}
  return c;}
 float shoreX(float z){float u=clamp((z-uShZ.x)/uShZ.y*512.-.5,0.,510.),i=floor(u);return mix(texelFetch(tShore,ivec2(int(i),0),0).r,texelFetch(tShore,ivec2(int(i)+1,0),0).r,smoothstep(0.,1.,u-i));}
 /* breaking waves along the shore: colour of the water, and how much foam in a. ds is metres out from the dry sand */
@@ -31,22 +31,27 @@ vec2 rings(vec2 p){vec2 s=vec2(0.);for(float i=0.;i<2.;i++){vec2 q=p*(1.7+i*.9)+
 float gPu=0.,gG=0.,gF=0.;`;
 /* wet streets: a thin shine everywhere, real mirrors in the puddles */
 const WETLAST = `if(uWet>.01){vec3 wV=normalize(cameraPosition-vWP);float wD=length(vWP-cameraPosition);vec2 wS=(wv(vWP.xz,2.3,vec2(.05,.03))*.018+rings(vWP.xz)*.11*smoothstep(26.,8.,wD))*gPu+(vec2(ns(vWP.xz*9.),ns(vWP.zx*9.+4.))-.5)*.13*(1.-gPu);
- float wF=.02+.98*pow(1.-max(wV.y,0.),5.);wF*=mix(.42,.96,gPu)*uWet*gG;outgoingLight=mix(outgoingLight,refl(vWP,wV,wS,mix(3.4,.6,gPu)),wF);}`;
+ float wF=.02+.98*pow(1.-max(wV.y,0.),5.);wF=(wF*mix(mix(.42,.55,uNight*uNight),.95,gPu)+.035*gPu)*uWet*gG;vec3 wR=refl(vWP,wV,wS,mix(3.4,.6,gPu));
+ /* no mirror picture (Low): the street hides the low sky, and only puddles are smooth enough to show it whole */
+ if(uRY.y<.998){float hz=(1.-pSV)*.95;vec3 wN=mix(uStC,wR*mix(.16,.34,gPu),smoothstep(hz-.3,hz+.3,wV.y));wN/=1.+dot(wN,vec3(.33))*.6;wR=mix(wN,wR,uRY.y);}wR/=1.+dot(wR,vec3(.3))*(1.-uNight);outgoingLight=mix(outgoingLight,wR,wF);}`;
 
 /* ---------- the mirror: the scene seen from below the water, only while water (or a wet street) is in view ---------- */
 const Mirror = {
-  rt: null, cam: new THREE.PerspectiveCamera(), hide: [], only: [], level: null, n: 0, t: 0, find: null, ms: 0,
-  size(w, h) { if (this.rt) this.rt.dispose(); this.rt = null; W.uRY.value.y = 0; if (!Q.refl) return; this.rt = new THREE.WebGLRenderTarget(Math.max(2, w * Q.refl | 0), Math.max(2, h * Q.refl | 0), { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, stencilBuffer: false }); W.uRT.value = this.rt.texture; },
+  rt: null, cam: new THREE.PerspectiveCamera(), hide: [], only: [], away: [], swap: [],
+  /* people, street objects and close-up house fronts are too small to matter in a reflection. The plain fronts are whole again while the close ones are away */
+  small(on) { const L = this.away; if (on) { const put = o => { if (o && o.visible) { o.visible = false; L.push(o); } }; L.length = 0; for (const n in Scatter.K) for (const k of Scatter.K[n]) { if (k.low && !LOWK.has(n) || /^(tank2?|solar|dish)$/.test(n)) k.parts.forEach(put); const m = k.parts[0], t = m.lite; if (t) { this.swap.push(m, m.geometry); m.geometry = t; } } if (Ride.S.on && Ride.S.cur) put(Ride.S.cur.g); for (const m of DYN) if (m.fig) put(m); for (const g of chunks.values()) for (const c of g.userData.fronts || []) put(c.m); this.r = uDC.value.z; uDC.value.z = -10; } else { for (const o of L) o.visible = true; L.length = 0; for (let i = 0; i < this.swap.length; i += 2) this.swap[i].geometry = this.swap[i + 1]; this.swap.length = 0; uDC.value.z = this.r; } }, level: null, want: null, k: 0, T: 0, since: -9, n: 0, t: 0, find: null, ms: 0,
+  size(w, h) { if (this.rt) this.rt.dispose(); this.rt = null; this.n = 0; W.uRY.value.y = 0; if (!Q.refl) return; this.rt = new THREE.WebGLRenderTarget(Math.max(2, w * Q.refl | 0), Math.max(2, h * Q.refl | 0), { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, stencilBuffer: false }); W.uRT.value = this.rt.texture; },
   render() {
     const u = WUNI.uSk.value; u.set(skyU.oa.value, skyU.ob.value, skyU.da.value, skyU.db.value);
-    if (!this.rt) return; if (--this.t < 0) { this.t = 12; const l = U.uWet.value > .25 ? 0 : this.find ? this.find() : null; if (l !== this.level) { this.level = l; this.n = 0; } }
-    const y = this.level; if (y === null || cam.position.y < y + .1) { W.uRY.value.y = 0; return; } if (Q.reflSkip && this.n++ % 2) return;
+    if (!this.rt) return; const now = performance.now() / 1000, dt = Math.min(.05, now - this.T); this.T = now; if (--this.t < 0) { this.t = 12; const l = U.uWet.value > .25 ? 0 : this.find ? this.find() : null; if (l !== this.want && (this.want === null || U.uWet.value > .25 || now - this.since > 3)) { this.want = l; this.since = now; } }
+    if (this.k <= 0 && this.level !== this.want) { this.level = this.want; this.n = 0; } this.k = clamp(this.k + (this.level !== null && this.level === this.want ? dt : -dt) * 1.8, 0, 1); const on = this.k * this.k * (3 - 2 * this.k);
+    const y = this.level; if (y === null || cam.position.y < y + .1) { W.uRY.value.y = 0; return; } W.uRY.value.y = this.n ? on : 0; if (Q.reflSkip && this.n++ % 2 && !(Q.wetEach && U.uWet.value > .25)) return; this.n = this.n || 1;
     const c = this.cam, p = cam.position; cam.updateMatrixWorld(); c.position.set(p.x, 2 * y - p.y, p.z); const f = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld), up = new THREE.Vector3(0, 1, 0).transformDirection(cam.matrixWorld); c.up.set(up.x, -up.y, up.z).negate(); c.lookAt(c.position.x + f.x, c.position.y - f.y, c.position.z + f.z);
-    c.updateMatrixWorld(); c.projectionMatrix.copy(cam.projectionMatrix); W.uRM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); W.uRY.value.set(y, 1);
+    c.updateMatrixWorld(); c.projectionMatrix.copy(cam.projectionMatrix); W.uRM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); W.uRY.value.set(y, on);
     /* cut away everything under the water */
     const v = c.matrixWorldInverse.elements, o4 = new THREE.Vector3(p.x, y + .02, p.z).applyMatrix4(c.matrixWorldInverse), k = new THREE.Vector4(v[4], v[5], v[6], -(v[4] * o4.x + v[5] * o4.y + v[6] * o4.z)), e = c.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(k.x) + e[8]) / e[0], (Math.sign(k.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); k.multiplyScalar(2 / k.dot(q)); e[2] = k.x; e[6] = k.y; e[10] = k.z + 1; e[14] = k.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    const off = [], far = Q.reflFar; for (const o of this.hide) if (o.visible) { o.visible = false; off.push(o); } for (const g of chunks.values()) if (Math.hypot(g.userData.x - p.x, g.userData.z - p.z) > far) { if (g.visible) { g.visible = false; off.push(g); } } for (const o of this.only) o.visible = true;
-    const A = renderer.shadowMap.autoUpdate, C = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha(), tm = renderer.toneMapping, up0 = U.uPost.value, ry = W.uRY.value.y; W.uRY.value.y = 0; U.uPost.value = 0; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0, 0); renderer.setRenderTarget(this.rt); renderer.clear(); W.uRT.value = null; renderer.render(scene, c); W.uRT.value = this.rt.texture;
+    const off = [], far = U.uWet.value > .25 ? Q.reflFar * .65 : Q.reflFar; for (const o of this.hide) if (o.visible) { o.visible = false; off.push(o); } for (const g of chunks.values()) if (Math.hypot(g.userData.x - p.x, g.userData.z - p.z) > far) { if (g.visible) { g.visible = false; off.push(g); } } for (const o of this.only) o.visible = true;
+    const A = renderer.shadowMap.autoUpdate, C = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha(), tm = renderer.toneMapping, up0 = U.uPost.value, ry = W.uRY.value.y; W.uRY.value.y = 0; U.uPost.value = 0; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0, 0); renderer.setRenderTarget(this.rt); renderer.clear(); W.uRT.value = null; this.small(true); renderer.render(scene, c); this.small(false); W.uRT.value = this.rt.texture;
     renderer.shadowMap.autoUpdate = A; renderer.setClearColor(C, a); renderer.toneMapping = tm; U.uPost.value = up0; W.uRY.value.y = ry; for (const o of off) o.visible = true; for (const o of this.only) o.visible = false;
   }
 };
