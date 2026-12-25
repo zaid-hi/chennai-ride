@@ -33,10 +33,10 @@ function drive(dt) {
   const R = RIDES[P.kind]; let th = (keys.KeyW || keys.ArrowUp ? 1 : 0), br = (keys.KeyS || keys.ArrowDown ? 1 : 0), st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0); const hb = keys.Space;
   if (cruise) {
     if (th || br || st) { cruise = false; lead = null; toast('You have the handlebars'); } else {
-      if (!lead) { const r = nearRoad(P.x, P.z, P.y, 4, 3); if (r) { along(r.e, r.s, _o); const d = r.e.ow || _o.dx * P.fx + _o.dz * P.fz > 0 ? 1 : -1; lead = { e: r.e, d, s: d > 0 ? r.s : r.e.len - r.s, t: { W: 1, L: 2 }, off: 0, push: 0 }; } }
+      if (!lead) { const r = nearRoad(P.x, P.z, P.y, 4, 3); if (r) { along(r.e, r.s, _o); const d = r.e.ow || _o.dx * P.fx + _o.dz * P.fz > 0 ? 1 : -1; lead = { e: r.e, d, s: d > 0 ? r.s : r.e.len - r.s, t: { W: 1, L: 2 }, off: 0, push: 0, q: [], pe: null }; } }
       if (lead) {
         const look = 5 + P.sp * .7; let g = 0; for (; ;) { lead.off = lead.e.ow ? 0 : lead.e.w * .22; poseOn(lead, _o); if (Math.hypot(_o.X - P.x, _o.Z - P.z) > look || g++ > 60) break; lead.s += .6; if (lead.s > lead.e.len) { const n = nextEdge(lead.e, lead.d, false, true) || (lead.e.ow ? null : [lead.e, -lead.d]); if (!n) { lead = null; break; } lead.s = 0; lead.e = n[0]; lead.d = n[1]; } }
-        if (lead) { let a = Math.atan2(_o.X - P.x, _o.Z - P.z) - P.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); st = clamp(a * 2.4, -1, 1); P.t = R; const me = { x: P.x, z: P.z, y: P.y, fx: P.fx, fz: P.fz, t: { L: R.L, W: R.W } }; const want = Math.min([12.5, 11, 9, 6, 4.5][lead.e.c] * (1 - Math.min(.65, Math.abs(a) * 1.1)), ahead(me, cars, null, 3 + P.sp * 1.2), ahead(me, cows, null, 4 + P.sp)); P.wait = want < .6 ? (P.wait || 0) + dt : 0; if (P.wait > 4) { const b = me.block; if (b && b.on) { if (b.t) b.on = false; } P.wait = 0; } if (P.sp < want) th = .7; else if (P.sp > want + .8) br = .7; }
+        if (lead) { let a = Math.atan2(_o.X - P.x, _o.Z - P.z) - P.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); st = clamp(a * 2.4, -1, 1); P.t = R; const me = { x: P.x, z: P.z, y: P.y, fx: P.fx, fz: P.fz, t: { L: R.L, W: R.W } }; const want = Math.min([12.5, 11, 9, 6, 4.5][lead.e.c] * (1 - Math.min(.65, Math.abs(a) * 1.1)), ahead(me, cars, null, 3 + P.sp * 1.2), ahead(me, cows, null, 4 + P.sp)); P.wait = want < .6 ? (P.wait || 0) + dt : 0; if (P.wait > 4) { const b = me.block; if (b && b.on) { horn(); b.hurry = 3; } P.wait = 0; } if (P.sp < want) th = .7; else if (P.sp > want + .8) br = .7; }
       }
     }
   }
@@ -49,7 +49,7 @@ function drive(dt) {
   if (P.br > 0) { if (P.sp > .05) a -= R.bk * P.br * ease; else if (P.held > .22 || P.sp < -.05) a -= P.sp > -R.rv ? 2.6 * P.br : 0; }
   if (P.hb > 0) a -= Math.sign(P.sp) * 7.5 * P.hb * ease; a -= P.sp * .035 + Math.sign(P.sp) * (1 - P.th) * (th && P.sp < 0 ? 0 : .9) * ease; if (off && P.sp > top) a -= Math.min(14, 3 + (P.sp - top) * 2.2);
   const was = P.sp; P.sp += a * dt; P.acc = lerp(P.acc || 0, Math.abs(P.sp) < .1 && !P.th ? 0 : a, Math.min(1, dt * 8)); if (!th && Math.abs(P.sp) < .1 && !(P.held > .22)) P.sp = 0; if ((hb || br && was > 0 || th && was < 0) && was * P.sp < 0) P.sp = 0; thr = P.th;
-  const v = Math.abs(P.sp), tr = R.turn * Math.min(1, v / 5) / (1 + v * v * .0034) * (hb ? 1.45 : 1); P.yaw += P.steer * tr * dt * Math.sign(P.sp || 1);
+  const oyaw = P.yaw, odir = P.dir, v = Math.abs(P.sp), tr = R.turn * Math.min(1, v / 5) / (1 + v * v * .0034) * (hb ? 1.45 : 1); P.yaw += P.steer * tr * dt * Math.sign(P.sp || 1);
   const grip = (hb ? 2.2 : 9) * (1 - rainAmt * .45) * (off ? .8 : 1); let sl = P.yaw - P.dir; sl = Math.atan2(Math.sin(sl), Math.cos(sl)); P.dir += sl * Math.min(1, grip * dt); P.slide = Math.abs(sl);
   const ox = P.x, oz = P.z; P.x += Math.sin(P.dir) * P.sp * dt; P.z += Math.cos(P.dir) * P.sp * dt; P.fx = Math.sin(P.yaw); P.fz = Math.cos(P.yaw);
   /* flyovers: climb the ramp, stay between the parapets */
@@ -57,14 +57,27 @@ function drive(dt) {
   if (blockedDeck(P.x, P.z, P.y)) { P.x = ox; P.z = oz; gy = floorAt(ox, oz, P.y); if (v > 3) bump(v * .5); P.sp *= -.2; }
   else if (P.y > .6 && !P.over) { const on = decksAt(P.x, P.z).filter(d => d.h > .7 && (!d.bw || d.wet) && Math.abs(d.h - P.y) < .9 && d.d < d.hw + .6), lim = d => d.tw ? d.hw + .3 : d.hw - R.W / 2 - (d.bw ? .3 : .15); if (on.length && !on.some(d => d.d < lim(d))) { const q = on.sort((a, b) => (a.d - a.hw) - (b.d - b.hw))[0], nx = (P.x - q.px) / q.d, nz = (P.z - q.pz) / q.d, out = (Math.sin(P.dir) * nx + Math.cos(P.dir) * nz) * P.sp; if (out > 4.5) { P.over = 1.2; P.vy = 3.4; P.y += .3; bump(out); Give.v = v; Give.burst(null, P, 7, .8); P.sp *= .8; } else { const k = lim(q) / q.d; P.x = q.px + (P.x - q.px) * k; P.z = q.pz + (P.z - q.pz) * k; P.sp *= 1 - dt * 1.5; } gy = Math.max(gy, floorAt(P.x, P.z, P.y)); } }
   if (P.y > gy + .05 || P.vy > 0) { P.vy -= 20 * dt; P.y = Math.max(gy, P.y + P.vy * dt); if (P.y === gy) P.vy = 0; } else { P.vy = 0; P.y = lerp(P.y, gy, Math.min(1, dt * 18)); }
+  lowWalls(P, ox, oz, R, v);
   Give.v = v; if (P.y < 3) {
     for (const s of P.kind === 'car' ? [1.1, -1.1] : [.5, -.4]) { const q = { x: P.x + P.fx * s, z: P.z + P.fz * s }, bx = q.x, bz = q.z, n = hitWalls(q, R.r, P); if (n) { P.x += q.x - bx; P.z += q.z - bz; const into = -(Math.sin(P.dir) * n[0] + Math.cos(P.dir) * n[1]) * Math.sign(P.sp || 1); if (into > 0) { if (v * into > 2.5) bump(v * into); P.sp *= 1 - Math.min(.92, into * into * 1.1); let t = Math.atan2(-n[1], n[0]); if (Math.cos(t - P.yaw) < 0) t += Math.PI; let d = t - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1) { P.yaw += d * Math.min(1, dt * 5); P.dir = P.yaw; } } } }
     for (const q of PILLARS) { const dx = P.x - q[0], dz = P.z - q[1], d = Math.hypot(dx, dz), m = q[3] + R.r; if (d < m) { P.x = q[0] + dx / d * m; P.z = q[1] + dz / d * m; if (v > 3) bump(v * .6); P.sp *= .5; } }
   }
-  for (const c of [...cars, ...cows]) { if (!c.on || Math.abs((c.y || 0) - P.y) > 2) continue; const cl = c.L || c.t.L, cw = c.W || c.t.W, dx = P.x - c.x, dz = P.z - c.z; if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue; const f = dx * c.fx + dz * c.fz, l = dx * c.fz - dz * c.fx, hl = cl / 2 + R.L * .36, hw = cw / 2 + R.W / 2; if (Math.abs(f) < hl && Math.abs(l) < hw) { const pf = hl - Math.abs(f), pl = hw - Math.abs(l); let nx, nz, m; if (pl < pf) { const s = Math.sign(l) || 1; nx = c.fz * s; nz = -c.fx * s; m = pl; } else { const s = Math.sign(f) || 1; nx = c.fx * s; nz = c.fz * s; m = pf; } P.x += nx * m; P.z += nz * m; const rel = -((Math.sin(P.dir) * P.sp - c.fx * c.sp) * nx + (Math.cos(P.dir) * P.sp - c.fz * c.sp) * nz); if (rel > 1.5) { bump(rel); P.sp *= Math.max(.15, 1 - rel * .07); c.sp *= .4; if (c.t) honks.push([c.x, c.z, c.t.k === 'auto' ? 1 : c.t.W > 2 ? 2 : 0]); else Snd.tone([140, 146], .7, .12, 'sawtooth'); } } }
+  bumpCars(P, ox, oz, oyaw, odir);
   /* water and the edge of the map */
   wet -= dt; if (wet < 0) { wet = .15; offT = areaAt(P.x, P.z); if (deepAt(P.x, P.z, P.y)) { wash(); return; } if (P.y > -.1 && P.sp > 1) safe = [P.x, P.z, P.yaw]; }
   if (P.x < BX[0] + 25 || P.x > BX[2] - 5 || -P.z < BX[1] + 25 || -P.z > BX[3] - 25) { P.x = clamp(P.x, BX[0] + 26, BX[2] - 6); P.z = clamp(P.z, -BX[3] + 26, -BX[1] - 26); P.sp *= .2; toast('End of the map. Turn around.'); }
+}
+/* low walls along canal roads whose deck is level with the street: a knock stops you, speed takes you over */
+function lowWalls(P, ox, oz, R, v) {
+  if (P.y > .75 || P.y < -.4 || P.over) return; let near = null;
+  for (const s of P.kind === 'car' ? [1.2, -1.2] : [.7, -.6]) {
+    const x = P.x + P.fx * s, z = P.z + P.fz * s, D = decksAt(x, z); if (!D.length) return; for (const d of D) {
+      if (!d.bw || !d.wet || d.tw || d.h > .7 || d.hw - d.w < .1 || Math.abs(d.d - d.hw) > 1.6) continue; const e = d.e, k = d.k, ax = e.x[k + 1] - e.x[k], az = e.z[k + 1] - e.z[k]; const end = (d.px - e.x[0]) ** 2 + (d.pz - e.z[0]) ** 2 < .04 || (d.px - e.x[e.n - 1]) ** 2 + (d.pz - e.z[e.n - 1]) ** 2 < .04; if (end && Math.abs((x - d.px) * ax + (z - d.pz) * az) > .02 * Math.hypot(ax, az)) continue;
+      near = near || decksAt(ox, oz); const was = near.find(q => q.e === e && Math.abs(q.k - k) < 2); if (!was || D.some(q => q !== d && q.d < q.hw - .4)) continue; const g = nearRoad(x, z, 0, 5, 0); if (g && g.e !== e && !g.e.bw && g.out < 1) continue;
+      const inn = was.d < was.hw - .1, r = R.r * .55, o = inn ? d.d - (d.hw - .28 - r) : d.hw + r - d.d; if (o <= 0) continue; const f = (inn ? -1 : 1) / d.d, nx = (x - d.px) * f, nz = (z - d.pz) * f, hit = -(Math.sin(P.dir) * nx + Math.cos(P.dir) * nz) * P.sp;
+      if (inn && hit > 7) { P.over = 1.2; P.vy = 3.4; P.y += .3; bump(hit); Give.v = v; Give.burst(null, P, 7, .8); P.sp *= .8; return; } P.x += nx * o; P.z += nz * o; if (hit > 0) { if (hit > 2.5) bump(hit); const c = hit / Math.max(.1, Math.abs(P.sp)); P.sp *= 1 - Math.min(.92, c * c * 1.1); }
+    }
+  }
 }
 let thr = 0, offT = -1;
 function bump(v) { Snd.bump(v); shake = Math.min(.5, shake + v * .03); }
@@ -84,8 +97,10 @@ function camera(dt) {
   if (view === 1) {
     orb.a = clamp(orb.a, -2, 2); Ride.eye(dt, P, cam, orb, shake);
   } else {
-    const far = view === 2 ? 3.4 : 1, a = camYaw + orb.a, D = R.cam * zoom * far * (1 + v * .006), H = R.ch * (view === 2 ? 6.5 : 1) * (.55 + .45 * zoom) + orb.b * D; let k = 1; const hx = P.x, hz = P.z; if (P.y < 3 && view === 0) k = Math.max(.32, sight(hx, hz, hx - Math.sin(a) * D * 1.08, hz - Math.cos(a) * D * 1.08) * .93); P.ck = lerp(P.ck || 1, k, k < (P.ck || 1) ? Math.min(1, dt * 14) : Math.min(1, dt * 2)); const d = D * P.ck;
-    cam.position.set(hx - Math.sin(a) * d + (Math.random() - .5) * shake, Math.max(P.y + .5, P.y + H), hz - Math.cos(a) * d + (Math.random() - .5) * shake); cam.lookAt(P.x + Math.sin(a) * 3, P.y + 1.25, P.z + Math.cos(a) * 3); cam.rotateZ(P.lean * -.09);
+    const far = view === 2 ? 3.4 : 1, a = camYaw + orb.a, D = R.cam * zoom * far * (1 + v * .006), H = R.ch * (view === 2 ? 6.5 : 1) * (.55 + .45 * zoom) + orb.b * D; let k = 1; const hx = P.x, hz = P.z; const sa = Math.sin(a), ca = Math.cos(a), clear = (q, up) => { let m = 1; for (const w of [-.45, 0, .45]) m = Math.min(m, sight(hx, hz, hx - sa * D * q + ca * w, hz - ca * D * q - sa * w, P.y + 1.4, P.y + up)); return m; };
+    /* walls behind the rider bring the camera closer. From above it climbs towards straight overhead instead, so it is never inside a roof */
+    if (P.y < 3 && view === 0) k = Math.max(.32, clear(1.08, H) * .93); else if (view === 2) for (k of [1, .78, .58, .4, .24, .1]) if (clear(k * 1.06, H + (1 - k) * 5) === 1) break; P.ck = lerp(P.ck || 1, k, k < (P.ck || 1) ? Math.min(1, dt * 14) : Math.min(1, dt * 2)); const d = D * P.ck;
+    cam.position.set(hx - Math.sin(a) * d + (Math.random() - .5) * shake, Math.max(P.y + .5, P.y + H + (view === 2 ? (1 - P.ck) * 5 : 0)), hz - Math.cos(a) * d + (Math.random() - .5) * shake); cam.lookAt(P.x + Math.sin(a) * 3, P.y + 1.25, P.z + Math.cos(a) * 3); cam.rotateZ(P.lean * -.09);
   }
   if (cam.position.y < .4) cam.position.y = .4; cam.updateProjectionMatrix();
 }
@@ -134,20 +149,30 @@ function streetAt(x, z, y = 0) {
   const zoomBy = (f, x, z) => { const k0 = MV.k; MV.k = clamp(k0 * f, minK(), 4); const g = 1 - k0 / MV.k; MV.x += (x - MV.x) * g; MV.z += (z - MV.z) * g; bigMap(); };
   cv.onpointerdown = e => { d = [e.clientX, e.clientY]; moved = 0; cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => { if (d) { const dx = e.clientX - d[0], dy = e.clientY - d[1]; moved += Math.abs(dx) + Math.abs(dy); if (moved > 6) { MV.x -= dx / MV.k; MV.z -= dy / MV.k; bigMap(); tip.hidden = true; } d = [e.clientX, e.clientY]; if (moved > 6) return; } const [x, z, a, b] = at(e), s = streetAt(x, z); tip.hidden = false; tip.textContent = s.en + ', ' + s.sub; tip.style.left = clamp(a, 110, Math.max(110, cv.clientWidth - 110)) + 'px'; tip.style.top = b + 'px'; };
-  cv.onpointerup = e => { if (d && moved <= 6) { const [x, z] = at(e); teleport(x, z); } d = null; }; cv.onpointercancel = () => d = null; cv.onpointerleave = () => tip.hidden = true;
+  cv.onpointerup = e => { if (d && moved <= 6) { const [x, z] = at(e), l = LM.find(l => Math.hypot(l.x - x, l.z - z) * MV.k < 13); l ? visit(l) : teleport(x, z); } d = null; }; cv.onpointercancel = () => d = null; cv.onpointerleave = () => tip.hidden = true;
   cv.addEventListener('wheel', e => { e.preventDefault(); const [x, z] = at(e); zoomBy(e.deltaY < 0 ? 1.25 : .8, x, z); }, { passive: false }); $('zin').onclick = () => zoomBy(1.6, MV.x, MV.z); $('zout').onclick = () => zoomBy(.625, MV.x, MV.z);
   /* the small round map is clickable too */
   $('mini').onclick = e => { const m = $('mini'), b = m.getBoundingClientRect(), f = m.width / b.width / 1.75 / MS, u = (e.clientX - b.left - b.width / 2) * f, v = (e.clientY - b.top - b.height * .6) * f, a = P.yaw - Math.PI, c = Math.cos(a), s = Math.sin(a); teleport(P.x + u * c + v * s, P.z - u * s + v * c); };
 }
 /* lands exactly where you clicked. Inside a building or deep water it takes the nearest clear ground */
+/* true in a yard with no way out: spreads from here until it meets a road or runs out of ground. Things that can be knocked over do not count as walls */
+function boxedIn(x, z) {
+  const r = RIDES[P.kind].r + .05, L = [], cx = Math.floor((x - BX[0]) / CH), cy = Math.floor((-z - BX[1]) / CH); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of colliders.get((cx + i) + '_' + (cy + j)) || []) if (!b.gone && !b.soft && x > b.x0 - 45 && x < b.x1 + 45 && z > b.z0 - 45 && z < b.z1 + 45) L.push(b);
+  const wall = (x, z) => { for (const b of L) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && hitOne(b, { x, z }, r)) return true; return false; };
+  const S = new Set([0]); let q = [[0, 0]], n = 0; while (q.length) { const m = []; for (const [i, j] of q) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, k = u * 4096 + v; if (S.has(k)) continue; S.add(k); const px = x + u * .5, pz = z + v * .5; if (wall(px, pz)) continue; if (++n > 1400) return false; if (n % 40 === 0) { const R = nearRoad(px, pz, 0); if (R && R.out < 0) return false; } m.push([u, v]); } q = m; } return true;
+}
 function putAt(x, z) {
   noCard();
-  streamChunks(x, z, 600); const D = decksAt(x, z).filter(d => d.d < d.hw - .5).sort((a, b) => b.h - a.h)[0]; let y = D ? D.h : 0; if (!D || y < .3) { y = 0; const q = nearestClear(x, z); if (q) [x, z] = q; }
+  streamChunks(x, z, 600); const D = decksAt(x, z).filter(d => d.d < d.hw - .5).sort((a, b) => b.h - a.h)[0]; let y = D ? D.h : 0; if (!D || y < .3) { y = 0; const q = nearestClear(x, z); if (q) [x, z] = q; if (boxedIn(x, z)) { const r = nearRoad(x, z, 0, 90, 4); if (r) { x = r.e.x[r.k] + r.dx * r.t; z = r.e.z[r.k] + r.dz * r.t; } } }
   P.x = x; P.z = z; P.y = floorAt(x, z, y); P.sp = P.vy = P.slide = P.th = P.br = P.steer = P.lean = P.acc = 0; const r = nearRoad(x, z, P.y); if (r && r.out < 0) { let a = Math.atan2(r.dx, r.dz); if (!r.e.ow && Math.cos(a - P.yaw) < 0) a += Math.PI; P.yaw = P.dir = a; } P.fx = Math.sin(P.yaw); P.fz = Math.cos(P.yaw); lead = null; P.ck = 1; safe = [x, z, P.yaw]; for (const c of cars) if (Math.hypot(c.x - x, c.z - z) < 14) c.on = false;
 }
-function teleport(x, z) {
+/* where to stand to see the front of each landmark: x, z, and where to look if that is not the landmark's own spot */
+const SEE = { 'Napier Bridge': [1779, -3290], 'Chettinad Vidyashram': [180, 2262], 'Kapaleeshwarar Temple': [293, 568], 'San Thome Basilica': [1026, 491], 'Theosophical Society': [-196, 3406], 'Chennai Lighthouse': [1221, -209], 'Marina Memorials': [1680, -2925, 1711, -2897], 'Triumph of Labour': [1737, -2808], 'Senate House': [1690, -2931], 'Chepauk Palace': [1404, -2810], 'Vivekananda House': [1383, -1237], 'MA Chidambaram Stadium': [1339, -2649], 'Victory War Memorial': [1881, -3949], 'Parthasarathy Temple': [1005, -1681], 'LIC Building': [-295, -2823], 'Higginbothams Building': [-132, -2940], 'Bharat Insurance Building': [-92, -2989], 'Agurchand Mansion': [-468, -2678], 'Spencer Plaza': [-712, -2475], 'Anna Flyover': [-1829, -1489], 'St George’s Cathedral': [-1600, -1485], 'Valluvar Kottam': [-2816, -1658], 'Schmidt Memorial': [479, 4302], 'Velankanni Church': [269, 4737], 'Ashtalakshmi Temple': [266, 5016], 'Thousand Lights Mosque': [-1479, -1789], 'Chennai Central': [786, -4782], 'Ripon Building': [404, -4723], 'Victoria Public Hall': [566, -4794], 'Egmore Station': [-708, -4290], 'St Andrew’s Church': [-439, -4638], 'Madras High Court': [2225, -5545], 'Law College': [1877, -5543], 'Government Museum': [-1160, -3530, -1180, -3573], 'National Art Gallery': [-1262, -3418], 'Fort St George': [2174, -4545], 'St Mary’s Church': [1975, -4553] };
+/* a landmark is reached at the spot that shows its front, looking at it */
+function visit(l) { const s = SEE[l.n] || [l.x, l.z]; teleport(s[0], s[1], s.length > 2 ? [s[2], s[3]] : [l.x, l.z]); }
+function teleport(x, z, to) {
   x = clamp(x, BX[0] + 60, BX[2] - 60); z = clamp(z, -BX[3] + 60, -BX[1] - 60); show(null); cruise = false; $('fade').className = 'on';
-  setTimeout(() => { putAt(x, z); camYaw = P.yaw; orb.a = orb.b = 0; hudT = 0; for (const c of cars) { c.on = false; if (Math.random() < density) spawnCar(c, P.x, P.z, true); } $('fade').className = ''; toast(streetAt(P.x, P.z, P.y).en); }, 260);
+  setTimeout(() => { putAt(x, z); if (to && Math.hypot(to[0] - P.x, to[1] - P.z) > 4) { P.yaw = P.dir = Math.atan2(to[0] - P.x, to[1] - P.z); P.fx = Math.sin(P.yaw); P.fz = Math.cos(P.yaw); safe = [P.x, P.z, P.yaw]; } camYaw = P.yaw; orb.a = orb.b = 0; hudT = 0; for (const c of cars) { c.on = false; if (Math.random() < density) spawnCar(c, P.x, P.z, true); } $('fade').className = ''; toast(streetAt(P.x, P.z, P.y).en); }, 260);
 }
 
 /* street name boards on posts at the junctions around you. They turn to face you and skip the street you are on */
@@ -169,7 +194,7 @@ const noCard = () => { cardT = 0; $('card').className = ''; };
 function hud(dt) {
   $('kmh').textContent = Math.round(Math.abs(P.sp) * 3.6); if ((toastT -= dt) < 0) $('toast').className = ''; if ((cardT -= dt) < 0) $('card').className = '';
   hudT -= dt; if (hudT > 0) return; hudT = .25; mini(); const s = streetAt(P.x, P.z, P.y); if (sign !== s.en + s.sub) { sign = s.en + s.sub; $('sta').textContent = s.ta; $('sen').textContent = s.en; $('hood').textContent = s.sub + ', Chennai'; }
-  for (const l of LM) { const d = Math.hypot(l.x - P.x, l.z - P.z); if (d < l.r && !found.has(l.n)) { found.add(l.n); store.set('found', [...found]); $('cta').textContent = l.ta; $('cen').textContent = l.n; $('cfa').textContent = l.f; $('cnt').textContent = found.size + ' of ' + LM.length + ' landmarks found'; $('card').className = 'on'; cardT = 7; Snd.bell(); setTimeout(() => Snd.bell(), 500); break; } }
+  for (const l of LM) { const d = Math.hypot(l.x - P.x, l.z - P.z); if (d < l.r && !found.has(l.n)) { found.add(l.n); store.set('found', [...found]); $('cta').textContent = l.ta; $('cen').textContent = l.n; $('cfa').textContent = l.f; $('cnt').textContent = found.size + ' of ' + LM.length + ' landmarks found'; $('card').className = P.kind === 'car' && view === 1 ? 'on low' : 'on'; cardT = 7; Snd.bell(); setTimeout(() => Snd.bell(), 500); break; } }
 }
 let hudT = 0;
 function show(id) { for (const s of ['start', 'pause', 'mapv']) $(s).hidden = s !== id; $('hud').hidden = !!id && id !== 'mapv'; mode = id === 'start' ? 'menu' : id ? 'pause' : 'ride'; P.live = mode === 'ride'; if (!id) padSize(); if (id === 'mapv') { openMap(); list(); $('mapx').focus(); } if (id === 'pause') { syncPause(); $('resume').focus(); } for (const k in keys) keys[k] = false; if (id) { cardT = toastT = 0; $('card').className = $('toast').className = ''; } }
@@ -181,7 +206,7 @@ function pickTime(t) { opt.time = t; saveOpt(); setTime(t); } function pickRain(
 const QN = ['Auto', 'High', 'Medium', 'Low'].map(v => ({ v, h: v }));
 function syncPause() { radios('pqual', 'pqual', QN, quality, v => { quality = v; store.set('quality', v); setTier(v === 'Auto' ? (PHONE ? 'Low' : 'High') : v); }); radios('ptime', 'ptime', times, opt.time, pickTime); $('prain').checked = rainOn; $('psound').checked = Snd.on; $('pmove').checked = Ride.S.wob; radios('pview', 'pview', [['1', 'Seat'], ['0', 'Behind'], ['2', 'Above']].map(([v, h]) => ({ v, h })), String(view), v => setView(+v)); $('ptraf').value = density; radios('pride', 'pride', Object.keys(RIDES).map(k => ({ v: k, h: RIDES[k].n })), P.kind, k => { opt.ride = k; saveOpt(); setRide(k); }); }
 function list() { $('lms').innerHTML = LM.map((l, i) => `<li><button data-i="${i}" class="${found.has(l.n) ? 'f' : ''}"><b>${esc(l.n)}</b><span lang="ta">${esc(l.ta)}</span></button></li>`).join(''); $('mcount').textContent = found.size + ' of ' + LM.length + ' found'; }
-$('lms').onclick = e => { const b = e.target.closest('button'); if (b) { const l = LM[b.dataset.i]; teleport(l.x, l.z); } };
+$('lms').onclick = e => { const b = e.target.closest('button'); if (b) { visit(LM[b.dataset.i]); } };
 function begin() { if (!ready) return; Snd.start(); show(null); $('go').blur(); $('help').className = 'on'; setTimeout(() => $('help').className = '', 9000); }
 function nextTime() { const k = Object.keys(TIMES); pickTime(k[(k.indexOf(opt.time) + 1) % 4]); toast(opt.time); }
 function horn() { Snd.horn(P.kind); for (const c of cars) if (c.on) { const dx = c.x - P.x, dz = c.z - P.z, f = dx * P.fx + dz * P.fz; if (f > 0 && f < 32 && Math.abs(dx * P.fz - dz * P.fx) < 4 && c.fx * P.fx + c.fz * P.fz > .3) c.hurry = 3; } }
@@ -216,7 +241,7 @@ function step(dt) {
 const farAt = { x: 1e9, z: 0, d: new THREE.Vector3() }; let fpsN = 0;
 const beam = new THREE.Mesh(new THREE.ConeGeometry(16, 330, 12, 1, true).translate(0, -165, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4a4430', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.set(...BEAM); scene.add(beam);
 function loop(t) {
-  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .05); step(dt); Post.render(); Auto.tick(raw); fpsN++;
+  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .05); step(dt); Auto.tick(raw); Post.render(); fpsN++;
 }
 (async () => {
   const fail = e => { console.error(e); $('go').textContent = 'Could not load. Reload to try again'; };

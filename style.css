@@ -45,6 +45,10 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;font-size:15px}dt{fo
 #mapv aside{background:var(--y);border-left:10px solid var(--k);padding:24px 20px;display:flex;flex-direction:column;gap:12px;height:100vh;height:100dvh}
 #lms{list-style:none;overflow:auto;flex:1;display:grid;gap:4px;align-content:start}#lms button{width:100%;text-align:left;background:#ffdd66;padding:6px 12px;border-left:7px solid var(--r)}#lms button.f{border-color:var(--g)}#lms button:hover{background:#ffe88f}#lms b,#lms span{display:block;line-height:1.25}#lms span{font-weight:500;font-size:14px}
 @media(max-width:1000px){#help{bottom:220px;max-width:calc(100vw - 32px)}#mapv{grid-template-columns:minmax(0,1fr) 270px}}
+/* wide screens: the card sits under the street sign, so it never covers the landmark it names */
+@media(min-width:761px){#card{left:16px;top:128px;width:330px;transform:translate(-120%,0)}#card.on{transform:none}}
+/* driver's seat: over the glove box, clear of the mirror, the dials and the road */
+@media(min-width:761px) and (min-height:560px) and (pointer:fine){#card.low{top:auto;bottom:100px}}
 @media(max-width:760px){#start{inset:auto 0 0 0;width:100%;max-height:72%;border-right:0;border-top:10px solid var(--k);padding:16px}.speed b{font-size:40px}#mini{width:130px;height:130px}#mapv{grid-template-columns:1fr;grid-template-rows:55% 45%}.mapbox,#mapv aside{height:100%}#mapv aside{border-left:0;border-top:10px solid var(--k)}#card{top:120px}}
 #hud.seat .speed{display:none}@media(min-width:761px) and (pointer:fine){#hud.car .board{top:auto;bottom:20px}}
 #touch{display:none}

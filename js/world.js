@@ -234,7 +234,7 @@ let MRTS;
   const r = CITY.rail.filter(r => r[0]).map(r => railLine(r[1], 9)).sort((a, b) => b.len - a.len)[0], src = r;
   /* even 20 m steps */
   const n = Math.floor(src.len / 20), x = [], z = [], cum = [], o = {}; for (let k = 0; k <= n; k++) { along(src, k * 20, o); x.push(o.x); z.push(o.z); cum.push(k * 20); }
-  MRTS = { x, z, cum, n: n + 1, len: n * 20, w: 9, c: 0, a: 0, b: 0, h: z.map(v => 8.4 * (1 - smooth(4100, 4800, -v))) };
+  MRTS = { x, z, cum, n: n + 1, len: n * 20, w: 9, c: 0, a: 0, b: 0, h: z.map(v => 8.4 * (1 - smooth(4190, 4490, -v))) };
 }
 
 /* a raised deck with walls; used by flyovers and the MRTS */
@@ -246,7 +246,7 @@ function deck(E, solid, rail) {
     const hw = e.w / 2 + .35;
     for (let k = 0; k < e.n - 1; k++) {
       const [ax, az] = normalAt(e, k), [bx, bz] = normalAt(e, k + 1), h0 = e.h[k], h1 = e.h[k + 1]; if (h0 + h1 < .1) continue;
-      const lo = h => solid && h < 2.4 ? 0 : h - 1.3, P = (m, s, y, w = hw) => m ? [e.x[k + 1] + bx * s * w, y, e.z[k + 1] + bz * s * w] : [e.x[k] + ax * s * w, y, e.z[k] + az * s * w];
+      const lo = h => h < (solid ? 2.4 : 3.4) ? 0 : h - 1.3, P = (m, s, y, w = hw) => m ? [e.x[k + 1] + bx * s * w, y, e.z[k + 1] + bz * s * w] : [e.x[k] + ax * s * w, y, e.z[k] + az * s * w];
       for (const s of [-1, 1]) {
         const r0 = rail * Math.min(1, h0 / .8), r1 = rail * Math.min(1, h1 / .8);
         const inner = hw - .3;
@@ -265,13 +265,18 @@ function deck(E, solid, rail) {
   for (const s of [-2.1, 2.1]) mt.strip(side(s), 0, 0, MRTS.h.map(h => h + .03)); const rm = mt.mesh(railMat.clone()); patch2(rm.material, railMat); scene.add(rm);
   /* pillars, skipped where one would stand in a street */
   const pil = [], o = {};
-  for (const [L, step] of [[F, 24], [[MRTS], 20]]) for (const e of L) for (let s = step / 2; s < e.len; s += step) { along(e, s, o); if (o.y < 3) continue; let hit = false; const R = nearRoad2D(o.x, o.z); if (R) hit = true; if (!hit) pil.push([o.x, o.z, o.y - 1.2, e.w * .16]); }
+  for (const [L, step] of [[F, 24], [[MRTS], 20]]) for (const e of L) for (let s = step / 2; s < e.len; s += step) {
+    const r = e.w * .16; let best = null; for (const d of [0, 3, -3, 6, -6, 9, -9]) { if (s + d < 0 || s + d > e.len) continue; along(e, s + d, o); if (o.y < 3) continue; const g = Math.min(r, roadGap(o.x, o.z) - .5); if (!best || g > best[3] + .01) best = [o.x, o.z, o.y - 1.2, g]; if (g >= r) break; }
+    if (best && best[3] >= .7) pil.push(best);
+  }
   const g = new THREE.CylinderGeometry(1, 1, 1, 10); g.translate(0, .5, 0); const im = new THREE.InstancedMesh(g, concMat, pil.length), M = new THREE.Matrix4();
   pil.forEach((q, i) => im.setMatrixAt(i, M.makeScale(q[3], q[2], q[3]).setPosition(q[0], 0, q[1]))); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add(im);
   var PILLARS = pil;
 }
 
 function patch2(m, from) { patch(m, from.userData.o); m.stencilWrite = false; m.depthTest = m.depthWrite = true; m.side = THREE.DoubleSide; }
+/* free ground between a point and the closest kerb, looking into the neighbouring grid squares too */
+function roadGap(x, z) { let g = 99; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = RG.get(gk(x + i * 14, z + j * 14)) || []; for (let q = 0; q < L.length; q += 2) { const e = L[q], k = L[q + 1]; if (elevated(e) && !e.bw) continue; const ax = e.x[k], az = e.z[k], dx = e.x[k + 1] - ax, dz = e.z[k + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); g = Math.min(g, Math.hypot(x - ax - dx * t, z - az - dz * t) - e.w / 2); } } return g; }
 function nearRoad2D(x, z) { const L = RG.get(gk(x, z)) || []; for (let q = 0; q < L.length; q += 2) { const e = L[q], k = L[q + 1]; if (elevated(e) && !e.bw) continue; const ax = e.x[k], az = e.z[k], dx = e.x[k + 1] - ax, dz = e.z[k + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < e.w / 2 + 1) return e; } return null; }
 
 
@@ -1007,7 +1012,7 @@ function* buildChunk(key) {
       else if (r < Z.park * .55 + .3 && gap > 6 && L - s > 3) { const c = P(s + 2, d); if (ok(c[0], c[1], 1.9)) { const a = yw + 1.5708, t = r * 53 % 1 < .4 ? 'pauto' : 'pcar'; put(t, c[0], 0, c[1], a, 1, 1, r * 1e4 | 0); solid2(cols, c[0], c[1], t === 'pcar' ? 1.7 : 1.35, t === 'pcar' ? 3.9 : 2.6, a); } s += 5.6; }
       else s += 2.6; }
   }
-  const rows = rowsOf(key); for (const b of rows) cols.push(solidRing(b.ring)); let KM2 = null; let done = 0, FM = null; const softItem = (t, k, x, z, a, b, yw) => { const it = items[t]; soft(cols, x, z, a, b, yw, { k, it, i: it.length - 7 }); }; for (const q of XI[key] || []) put(...q);
+  const rows = rowsOf(key); const nSolid = cols.length; for (const b of rows) cols.push(solidRing(b.ring)); let KM2 = null; let done = 0, FM = null; const softItem = (t, k, x, z, a, b, yw) => { const it = items[t]; soft(cols, x, z, a, b, yw, { k, it, i: it.length - 7 }); }; for (const q of XI[key] || []) put(...q);
   const nbr = new Map(), blockedAt = (x, z) => { const k = ckey(x, z); if (k === key) return inCols(cols, x, z); let c = nbr.get(k); if (!c) nbr.set(k, c = rowsOf(k).map(b => solidRing(b.ring)).concat(SOLID[k] || [])); return inCols(c, x, z); };
   yield;
   /* shopping streets have an unbroken line of small shops: fill the holes the map leaves in it */
@@ -1040,7 +1045,7 @@ function* buildChunk(key) {
     const uf = LK ? LK.u : st === 5 ? 23 + (s * 3 | 0) : Z.up[H(3) * Z.up.length | 0], unif = uf > 22 && uf !== 30 && uf !== 31, gf = Z.g[H(4) * Z.g.length | 0], big = st < 3 && fl > 5, h = LK ? LK.stripe ? LK.h : fl * 3.2 : st > 4 ? b.h : fl * 3.2;
     const c = LK ? LK.c : low ? low[4] : st === 3 || st === 2 ? RED : st === 4 ? WHITE : st === 5 ? GLASS[s * 4 | 0] : Z.pal[H(5) * Z.pal.length | 0], top = h + (h > 5 ? .9 : .35), trim = LK ? LK.t || CREAM_T : H(1) < .5 ? c.clone().multiplyScalar(1.12) : TRIM[H(2) * TRIM.length | 0];
     const win = [[1, 2, 31, 30, 3, 1][H(3) * 6 | 0], [1, 4, 26, 30, 2][H(4) * 5 | 0]], bal = uf > 4 && uf < 9 ? uf : [5, 7, 8, 6, 7][H(5) * 5 | 0]; if (uf < 5 || uf === 30 || uf === 31) win[0] = uf;
-    const rec = { s, h, top, c, trim, st, bal, fl, old: /^(myl|trip)/.test(Z.n), shop: st === 1, solid: bal === 7 || H(6) < .5, x: cx, z: -cy, b: [Math.min(...R.map(q => q[0])), Math.min(...R.map(q => -q[1])), Math.max(...R.map(q => q[0])), Math.max(...R.map(q => -q[1]))], walls: [] };
+    cols[nSolid + done - 1].h = top; const rec = { s, h, top, c, trim, st, bal, fl, old: /^(myl|trip)/.test(Z.n), shop: st === 1, solid: bal === 7 || H(6) < .5, x: cx, z: -cy, b: [Math.min(...R.map(q => q[0])), Math.min(...R.map(q => -q[1])), Math.max(...R.map(q => q[0])), Math.max(...R.map(q => -q[1]))], walls: [] };
     for (let i = 0; i < m; i++) {
       const [x0, y0] = R[i], [x1, y1] = R[(i + 1) % m], L = Math.hypot(x1 - x0, y1 - y0); if (L < .05) continue; const nx = (y1 - y0) / L, nz = (x1 - x0) / L, ux = (x1 - x0) / L, uz = -(y1 - y0) / L, mid = [x0 + ux * L / 2 + nx * 3, -y0 + uz * L / 2 + nz * 3], rr = st === 1 && i !== b.fe && L > 3.4 ? nearRoad(mid[0], mid[1], 0, 4, 1) : null, front = i === b.fe || !!(rr && rr.out < 4), n = L < 1.7 ? 1 : Math.max(1, Math.round(L / 3.2)), W = { mx: x0, mz: -y0, ux, uz, nx, nz };
       const det = !(LK && (LK.stripe || LM.some(l => Math.hypot(l.x - cx, l.z + cy) < l.r + 25))) && [.12, .5, .88].some(t => !blockedAt(x0 + ux * L * t + nx * .6, -y0 + uz * L * t + nz * .6)), cells = []; if (det) rec.walls.push({ W, L, i, f: front, b: front && st < 2 && n > 1, dp: area / L * .9, cells });
@@ -1300,10 +1305,10 @@ function hitWalls(p, r, rider) {
   }
   if (!hit) return null; const l = Math.hypot(hx, hz) || 1; return [hx / l, hz / l];
 }
-/* how far a sight line gets before a wall (0..1) */
+/* how far a sight line gets before a wall (0..1). With heights ay, by it passes over anything lower than the line. Solids with no known height count as 9 m */
 function sight(ax, az, bx, bz, ay, by) {
   let best = 1; const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz), ks = new Set([ckey(ax, az), ckey(bx, bz)]), rx = bx - ax, rz = bz - az;
-  for (const k of ks) for (const b of colliders.get(k) || []) { if (b.gone || b.x1 < x0 || b.x0 > x1 || b.z1 < z0 || b.z0 > z1) continue; const q = b.p, n = q.length; for (let a = 0, c = n - 2; a < n; c = a, a += 2) { const sx = q[a] - q[c], sz = q[a + 1] - q[c + 1], d = rx * sz - rz * sx; if (Math.abs(d) < 1e-6) continue; const t = ((q[c] - ax) * sz - (q[c + 1] - az) * sx) / d, u = ((q[c] - ax) * rz - (q[c + 1] - az) * rx) / d; if (t > 0 && t < best && u >= 0 && u <= 1) best = t; } }
+  for (const k of ks) for (const b of colliders.get(k) || []) { if (b.gone || b.x1 < x0 || b.x0 > x1 || b.z1 < z0 || b.z0 > z1) continue; const q = b.p, n = q.length; for (let a = 0, c = n - 2; a < n; c = a, a += 2) { const sx = q[a] - q[c], sz = q[a + 1] - q[c + 1], d = rx * sz - rz * sx; if (Math.abs(d) < 1e-6) continue; const t = ((q[c] - ax) * sz - (q[c + 1] - az) * sx) / d, u = ((q[c] - ax) * rz - (q[c + 1] - az) * rx) / d; if (t > 0 && t < best && u >= 0 && u <= 1 && (by === undefined || ay + (by - ay) * t < (b.h === undefined ? b.soft ? 1.2 : 9 : b.h) + .8)) best = t; } }
   return best;
 }
 
