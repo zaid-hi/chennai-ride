@@ -152,18 +152,18 @@ const skyU = { uPost: U.uPost, a: { value: null }, b: { value: null }, oa: { val
 const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);}',
   fragmentShader: `uniform sampler2D a,b;uniform float uPost,oa,ob,k,da,db,uNight;uniform vec3 uFogC,uFogS,uSunD,sunC;varying vec3 d;${HASH}
   vec3 S(sampler2D t,float o,vec3 v){float u=atan(v.z,v.x)/6.28318531+.5+o;vec2 p=vec2(u,(.5-asin(clamp(max(v.y,.004),-1.,1.))/3.14159265)/.53);vec3 e=pow(textureLod(t,p,0.).rgb,vec3(2.2));return e/max(1.-e,.04);}
-  void main(){vec3 v=normalize(d);vec3 c=mix(S(a,oa,v)*da,S(b,ob,v)*db,k);{float q=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(q)*vec3(.72,1.,1.32)*1.32+vec3(.09,.17,.29)*(1.-uNight),.62*(1.-uNight));}float s=max(dot(v,uSunD),0.);
-  vec3 h=mix(uFogC,uFogS,pow(s,4.)*.75);c=mix(c,h,max(exp(-max(v.y,0.)*15.)*.93,exp(-max(v.y,0.)*3.6)*.45*(1.-uNight)));c+=sunC*pow(s,2600.)*14.;
+  void main(){vec3 v=normalize(d);vec3 c=mix(S(a,oa,v)*da,S(b,ob,v)*db,k);{float q=dot(c,vec3(.3,.6,.1)),w=smoothstep(.02,.32,(c.b-c.r)/max(c.b,.01));c=mix(c*1.12,vec3(q)*vec3(.48,.93,1.62)*1.1+vec3(.0,.05,.16),w*.8*(1.-uNight));}float s=max(dot(v,uSunD),0.);
+  vec3 h=mix(uFogC,uFogS,pow(s,4.)*.75);c=mix(c,h,max(exp(-max(v.y,0.)*22.)*.93,exp(-max(v.y,0.)*5.)*.42*(1.-uNight)));c+=sunC*pow(s,2600.)*14.;
   if(uNight>.5&&v.y>.05){vec2 q=floor(v.xz/(v.y+.3)*210.);c+=step(.998,h1(q))*.12*h1(q+3.)*smoothstep(.05,.5,v.y);}
   gl_FragColor=vec4(c,1.+uPost*4000.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }` })); sky.renderOrder = -100; sky.frustumCulled = false; scene.add(sky);
 const TIMES = {
-  Morning: { sun: '#ffd2a0', si: 4.3, el: 20, az: 95, n: 0, env: 1.25, ex: 1.25, fog: [.62, .57, .5], fs: [1.5, 1.15, .75], fd: .0019, gl: 0 },
-  Noon: { sun: '#fff1dc', si: 6.4, el: 50, az: 150, n: 0, env: 1.35, ex: 1.24, fog: [.6, .64, .68], fs: [.95, .92, .86], fd: .0013, gl: 0 },
-  Evening: { sun: '#ffb06a', si: 5, el: 15, az: 262, n: .25, env: .8, ex: 1.12, fog: [.62, .5, .42], fs: [1.9, 1.15, .55], fd: .0019, gl: .4 },
-  Night: { sun: '#9fb4e8', si: .16, el: 55, az: 120, n: 1, env: .2, ex: 1.7, fog: [.03, .026, .026], fs: [.035, .03, .03], fd: .0022, gl: 1 }
+  Morning: { sun: '#ffc68c', si: 6.2, el: 20, az: 95, n: 0, env: .92, ex: 1.2, fog: [.56, .57, .58], fs: [1.5, 1.1, .7], fd: .0009, gl: 0 },
+  Noon: { sun: '#ffe9c8', si: 8, el: 50, az: 150, n: 0, env: 1.1, ex: 1.1, fog: [.46, .6, .78], fs: [.9, .9, .86], fd: .00055, gl: 0 },
+  Evening: { sun: '#ffa35a', si: 6.4, el: 15, az: 262, n: .25, env: .72, ex: 1.14, fog: [.56, .47, .44], fs: [1.9, 1.1, .5], fd: .001, gl: .4 },
+  Night: { sun: '#9fb4e8', si: .16, el: 55, az: 120, n: 1, env: .2, ex: 1.7, fog: [.05, .04, .036], fs: [.035, .03, .03], fd: .0015, gl: 1 }
 };
 const NOW = {}; let timeName = 'Evening', rainOn = false, rainAmt = 0, skyNow = null, envI = 1;
 const skyName = () => rainOn && timeName !== 'Night' ? 'Rain' : timeName;

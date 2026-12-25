@@ -45,11 +45,12 @@
   <button id="resume" class="go">Keep riding</button>
   <div class="two"><button id="pmap">Open map</button><button id="phome">Start screen</button></div>
   <fieldset><legend>Ride</legend><div id="pride" class="seg"></div></fieldset>
+  <fieldset><legend>View</legend><div id="pview" class="seg"></div></fieldset>
   <fieldset><legend>Time</legend><div id="ptime" class="seg"></div></fieldset>
-  <div class="row"><label class="chk"><input type="checkbox" id="prain"> Rain</label><label class="chk"><input type="checkbox" id="psound" checked> Sound</label></div>
+  <div class="row"><label class="chk"><input type="checkbox" id="prain"> Rain</label><label class="chk"><input type="checkbox" id="psound" checked> Sound</label><label class="chk"><input type="checkbox" id="pmove" checked> Camera movement</label></div>
   <fieldset><legend>Picture quality</legend><div id="pqual" class="seg"></div></fieldset>
   <label class="rng">Traffic <input type="range" id="ptraf" min="0" max="1" step=".05"></label>
-  <dl><dt>W A S D or arrows</dt><dd>Ride</dd><dt>Space</dt><dd>Handbrake</dd><dt>H</dt><dd>Horn, traffic moves over</dd><dt>V</dt><dd>Change camera</dd><dt>Drag, scroll</dt><dd>Look around, zoom</dd><dt>C</dt><dd>Cruise by itself</dd><dt>M</dt><dd>Map</dd><dt>T, R</dt><dd>Time of day, rain</dd><dt>F</dt><dd>Back to the road</dd><dt>N</dt><dd>Sound</dd></dl>
+  <dl><dt>W A S D or arrows</dt><dd>Ride</dd><dt>Space</dt><dd>Handbrake</dd><dt>H</dt><dd>Horn, traffic moves over</dd><dt>V</dt><dd>Seat, behind or above</dd><dt>Q, E</dt><dd>Indicators</dd><dt>Drag, scroll</dt><dd>Look around, zoom</dd><dt>C</dt><dd>Cruise by itself</dd><dt>M</dt><dd>Map</dd><dt>T, R</dt><dd>Time of day, rain</dd><dt>F</dt><dd>Back to the road</dd><dt>N</dt><dd>Sound</dd></dl>
 </section>
 
 <section id="mapv" hidden>
@@ -57,6 +58,8 @@
   <aside><h2>Go anywhere</h2><p>Click any street to jump there. Scroll to zoom, drag to move. <span id="mcount"></span></p><ul id="lms"></ul><button id="mapx" class="go">Back to the ride</button></aside>
 </section>
 
+<script>/* a script that fails to arrive must say so, not hang */
+addEventListener('error', e => { if (e.target.tagName === 'SCRIPT' || !window.GAME && e.message) { const g = document.getElementById('go'); g.textContent = 'Could not load. Reload to try again'; document.getElementById('load').hidden = true; } }, true);</script>
 <script src="lib/three.js"></script>
 <script src="data/city.js"></script>
 <script src="js/engine.js"></script>
@@ -66,6 +69,7 @@
 <script src="js/models.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/names.js"></script>
+<script src="js/cockpit.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
