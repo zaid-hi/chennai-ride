@@ -17,8 +17,10 @@ vec3 mWall(vec3 c,vec2 u,float top,float sd,float age,inout float rg){
  float bn=step(-700.,vWP.x)*step(vWP.x,650.)*step(3900.,vWP.z)*step(vWP.z,5450.),pk=1.-bn*(1.-smoothstep(.45,.75,age))*.72;age*=mix(1.,.6,bn*(1.-smoothstep(.5,.8,age)));
  float a=ns(u*.17+sd*13.),b=ns(u*.61+sd*5.),n=ns(u*2.7+sd*9.);
  {float m=max(c.r,max(c.g,c.b));c=mFade(c,min(.06+.2*a+.1*age+.14*smoothstep(.72,.97,1.-min(c.g,c.b)/max(m,.001))*smoothstep(.04,.15,m),.8));}c*=.9+.22*a+.18*b;
- vec3 p4=texture(tW,vec3(u*vec2(.26,-.26)+sd*7.,4.)).rgb*4.67;p4=mix(vec3(mLum(p4)),p4,.45);float pe=step(.8,h1(vec2(sd*91.7,3.1)));c*=mix(vec3(1.),p4,(.28+.5*pe)*pk);
- if(age>.4&&uMQ>.5){vec3 p5=texture(tW,vec3(u*vec2(.21,-.21)+sd*3.,5.)).rgb*4.67;p5=mix(vec3(mLum(p5)),p5,.35);c*=mix(vec3(1.),clamp(p5,.55,1.3),(age-.4)*(.3+.85*pe)*smoothstep(.45,.65,b*.6+a*.4));}
+ /* each wall has the stain pictures its own way: turned left or right, larger or smaller, drawn out here and there, strong on one stretch and nearly gone on the next */
+ float v1=fract(sd*13.7+.31),v2=fract(sd*29.3+.17),bl=mix(.2,1.35,smoothstep(.3,.68,a*.65+b*.35))*(.5+.6*v2);vec2 uq=vec2(v1<.5?u.x:-u.x,-u.y)+vec2(a*1.5+v2*5.,b*.35-a*1.1);
+ vec3 p4=texture(tW,vec3(uq*(.15+.13*v2)+sd*7.,4.)).rgb*4.67;p4=mix(vec3(mLum(p4)),p4,.45);float pe=step(.8,h1(vec2(sd*91.7,3.1)));c*=mix(vec3(1.),p4,min((.28+.5*pe)*pk*bl,1.));
+ if(age>.4&&uMQ>.5){vec3 p5=texture(tW,vec3(vec2(-uq.x,uq.y)*(.12+.1*v1)+sd*3.,5.)).rgb*4.67;p5=mix(vec3(mLum(p5)),p5,.35);c*=mix(vec3(1.),clamp(p5,.55,1.3),min((age-.4)*(.3+.85*pe)*(.6+.6*v1),1.)*smoothstep(.45,.65,b*.6+a*.4));}
  vec2 rp=(u+vec2(sd*31.,0.))/vec2(4.7,3.2),ri=floor(rp),rf=fract(rp);float rh=h1(ri+sd*17.);
  if(rh<.16*age+.04){vec2 lo=vec2(.08+rh*2.,.1),hi=vec2(.55+rh*2.2,.62+rh*2.);rf+=(n-.5)*.03;float k=step(lo.x,rf.x)*step(rf.x,hi.x)*step(lo.y,rf.y)*step(rf.y,hi.y);c=mix(c,mix(mFade(c,.5)*1.16,vec3(.4,.38,.34),step(.11,rh)*.6),k*.7);}
  /* rain runs: from the parapet, and from under every sill */
