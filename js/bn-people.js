@@ -18,7 +18,8 @@ const SEATED = (() => {
     for (const [x, z, k, a] of ST) put(x, z, 0, k, a, hash(i * 5.3 + 1) * .55);
     /* on the walk, two to five metres in from the ledge */ base = 0; for (let g = 0; g < G.length - 1; g++) { const [ax, az] = G[g], [bx, bz] = G[g + 1], l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l; for (let u = 6 + hash(g + 2) * 9; u < l - 2; u += 11 + hash(i * 1.3) * 20) { const d = 2.1 + hash(i * 2.9) * 1.6; put(ax + tx * u - tz * d, az + tz * u + tx * d, TOP, 1 + (hash(i * 7.1) * 2.7 | 0), hash(i * 4.7) * 6.28, hash(i * 8.3)); } } }
   /* inside the chicken shop: two behind the counter, others waiting at it */
-  for (const [x, z, a, st, h, w] of [[300.55, 4205.1, 1.5, 'wait', .08, 3], [300.55, 4203.2, 1.7, 'talk', .3, 11], [302, 4203.4, -1.4, 'talk', .09, 5], [302.1, 4201.9, -1.7, 'wait', .22, 10], [302.7, 4204.6, -1.2, 'phone', .4, 13]]) F.push({ who: 1012 + w, x, y: .28, z, yaw: a, tw: h, st, h });
+  for (const [x, z, a, st, h, w, y = .28] of [[300.55, 4205.1, 1.5, 'wait', .08, 3], [300.55, 4203.2, 1.7, 'talk', .3, 11], [302, 4203.4, -1.4, 'talk', .09, 5], [302.1, 4201.9, -1.7, 'wait', .22, 10], [302.7, 4204.6, -1.2, 'phone', .4, 13],
+    /* the coffee bar, the phone shop, the sweet shop */ [301.1, 4189, 1.5, 'wait', .07, 8, .22], [302.75, 4190.1, -1.5, 'talk', .28, 1, .22], [304.05, 4183.2, 1.6, 'wait', .06, 9, .13], [304.65, 4176.1, 1.5, 'wait', .05, 7, .13]]) F.push({ who: 1012 + w, x, y, z, yaw: a, tw: h, st, h });
   const share = () => ({ Morning: .55, Noon: .22, Evening: 1, Night: .7 })[timeName] || .6;
   /* every figure has the same skeleton, so all of them can take the passenger's seated pose */
   const S = [];
