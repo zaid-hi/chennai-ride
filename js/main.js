@@ -63,7 +63,7 @@ function drive(dt) {
     for (const s of P.kind === 'car' ? [1.1, -1.1] : [.5, -.4]) { const q = { x: P.x + P.fx * s, z: P.z + P.fz * s }, bx = q.x, bz = q.z, n = hitWalls(q, R.r, P); if (n) { P.x += q.x - bx; P.z += q.z - bz; const into = -(Math.sin(P.dir) * n[0] + Math.cos(P.dir) * n[1]) * Math.sign(P.sp || 1); if (into > 0) { if (v * into > 2.5) bump(v * into); P.sp *= 1 - Math.min(.92, into * into * 1.1); let t = Math.atan2(-n[1], n[0]); if (Math.cos(t - P.yaw) < 0) t += Math.PI; let d = t - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1) { P.yaw += d * Math.min(1, dt * 5); P.dir = P.yaw; } } } }
     for (const q of PILLARS) { const dx = P.x - q[0], dz = P.z - q[1], d = Math.hypot(dx, dz), m = q[3] + R.r; if (d < m) { P.x = q[0] + dx / d * m; P.z = q[1] + dz / d * m; if (v > 3) bump(v * .6); P.sp *= .5; } }
   }
-  bumpCars(P, ox, oz, oyaw, odir);
+  MEET.drive(P, ox, oz, oyaw, odir, dt); bumpCars(P, ox, oz, oyaw, odir);
   /* water and the edge of the map */
   wet -= dt; if (wet < 0) { wet = .15; offT = areaAt(P.x, P.z); if (deepAt(P.x, P.z, P.y)) { wash(); return; } if (P.y > -.1 && P.sp > 1) safe = [P.x, P.z, P.yaw]; }
   if (P.x < BX[0] + 25 || P.x > BX[2] - 5 || -P.z < BX[1] + 25 || -P.z > BX[3] - 25) { P.x = clamp(P.x, BX[0] + 26, BX[2] - 6); P.z = clamp(P.z, -BX[3] + 26, -BX[1] - 26); P.sp *= .2; toast('End of the map. Turn around.'); }
@@ -213,7 +213,7 @@ function list() { $('lms').innerHTML = LM.map((l, i) => `<li><button data-i="${i
 $('lms').onclick = e => { const b = e.target.closest('button'); if (b) { visit(LM[b.dataset.i]); } };
 function begin() { if (!ready) return; Snd.start(); show(null); $('go').blur(); $('help').className = 'on'; setTimeout(() => $('help').className = '', 9000); }
 function nextTime() { const k = Object.keys(TIMES); pickTime(k[(k.indexOf(opt.time) + 1) % 4]); toast(opt.time); }
-function horn() { Snd.horn(P.kind); for (const c of cars) if (c.on) { const dx = c.x - P.x, dz = c.z - P.z, f = dx * P.fx + dz * P.fz; if (f > 0 && f < 32 && Math.abs(dx * P.fz - dz * P.fx) < 4 && c.fx * P.fx + c.fz * P.fz > .3) c.hurry = 3; } }
+function horn() { Snd.horn(P.kind); MEET.horn(); for (const c of cars) if (c.on) { const dx = c.x - P.x, dz = c.z - P.z, f = dx * P.fx + dz * P.fz; if (f > 0 && f < 32 && Math.abs(dx * P.fz - dz * P.fx) < 4 && c.fx * P.fx + c.fz * P.fz > .3) c.hurry = 3; } }
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (mode === 'menu') { if (k === 'Enter' && e.target.id !== 'go') begin(); return; }
   if (k === 'Escape' || k === 'KeyP') { show(mode === 'ride' ? 'pause' : null); e.preventDefault(); return; } if (k === 'KeyM') { show(mode === 'ride' ? 'mapv' : null); return; } if (mode !== 'ride') return;

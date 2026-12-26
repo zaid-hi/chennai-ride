@@ -84,23 +84,44 @@ const People = {
   },
   show(p, t, dt = 0) {
     let n = p.wn || WHO[p.who % WHO.length]; if (!this.sets[n]) n = p.wn = ['shirt', 'sari', 'student', 'office'][p.who % 4]; const s = this.sets[n], c = s.fig.clip, z = (n === 'boy' || n === 'girl' ? .98 : .93) + p.who % 9 * .012, st = p.tie ? (Math.floor(t / 9 + p.who) & 1 ? 'talk' : 'listen') : p.st === 'talk' ? (Math.floor(t / 9 + p.tw * 9) & 1 ? 'listen' : 'talk') : p.st; let q;
-    if (st) { q = c[st] || c.wait; const x = (t / q[2] * (.9 + p.who % 5 * .05) + hash(p.who)) % 1 * q[1], i = Math.floor(x); this.f = q[0] + i; this.g = q[0] + (i + 1) % q[1]; this.k = x - i; }
-    else { q = c.walk; p.ph = (p.ph + p.sp * (p.e ? 1 : .7) * dt / (c.stride * z)) % 1; const x = p.ph * q[1], i = Math.floor(x) % q[1]; this.f = q[0] + i; this.g = q[0] + (i + 1) % q[1]; this.k = x - Math.floor(x); }
-    const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < viewR * .3) this.put(this.pick(s, d), _M.compose(_P.set(p.x, p.y, p.z), _Q.setFromEuler(_E.set(0, p.yaw, 0)), _S.setScalar(z)), this.f, this.g, this.k, hash(p.who + 3));
+    /* own way of walking, own pace: speed is stride times steps, so nobody hurries or skates */
+    const W = c.ways; if (p.wk !== n) { p.wk = n; p.q0 = -1; p.ty = p.vm = 0; p.wv = hash(p.who * 1.7) * W.walk.length | 0; p.pv = hash(p.who * 2.3 + 5); p.hs = hash(p.who); p.ws = W.walk[p.wv][3] * z * c.cad * (.9 + hash(p.who * 3.1) * .2); }
+    /* steps are counted from the ground really covered. The body turns to where it is going, also when it steps aside */
+    let mx = p.x - p.lx, mz = p.z - p.lz, l = Math.hypot(mx, mz); p.lx = p.x; p.lz = p.z; if (!(l < .6)) l = mx = mz = 0; if (dt > 0) { p.vm += (l / dt - p.vm) * Math.min(1, dt * 9); let a = 0; if (l > dt * .12) { const s = Math.sin(p.yaw), k = Math.cos(p.yaw), f = mx * s + mz * k; if (f > -.2 * l) a = clamp(Math.atan2(mx * k - mz * s, f), -1.2, 1.2); } p.ty += (a - p.ty) * Math.min(1, dt * 6); }
+    p.mw = !st && p.vm > (p.mw ? .06 : .15); p.sw = p.vm < p.ws * (p.sw ? .85 : .72);
+    if (p.mw) { q = W.walk[p.sw ? 1 : p.wv]; p.ph = (p.ph + Math.min(l / (q[3] * z), dt * 2.4)) % 1; } else { const L = W[st] || W[st ? 'wait' : 'idle']; q = L[p.pv * L.length | 0]; }
+    const x = (p.mw ? p.ph : (t / q[2] * (.85 + p.pv * .3) + p.hs) % 1) * q[1], i = Math.floor(x) % q[1]; this.f = q[0] + i; this.g = q[0] + (i + 1) % q[1]; this.k = x - Math.floor(x);
+    /* from one thing to the next in a third of a second */
+    if (p.q0 !== q[0]) { p.bt = p.q0 < 0 ? -9 : t; p.fr = p.rw; p.q0 = q[0]; } const o = this.k < .5 ? this.f : this.g, b = (t - p.bt) / .35; if (b >= 0 && b < 1) { this.f = p.fr; this.g = o; this.k = b * b * (3 - 2 * b); } if (!(b < .5)) p.rw = o;
+    const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < viewR * .3) this.put(this.pick(s, d), _M.compose(_P.set(p.x, p.y, p.z), _Q.setFromEuler(_E.set(0, p.yaw + (p.ty || 0), 0)), _S.setScalar(z)), this.f, this.g, this.k, hash(p.who + 3));
   },
   sit(s, M, d, sd) { const m = this.pick(s, d); this.put(m, M, m.f0, m.f0, 0, sd); },
   /* the one behind: a man astride, or a woman sitting sideways with her feet to the left */
   ON: { moto: [[0, .06, -.4], [.53, .31, -.62]], scooter: [[0, -.05, -.5], [.53, .19, -.74]], moped: [[0, -.04, -.42], [.53, .22, -.68]] }, back(v, M, d) { const o = (this.ON[v.t.k] || [])[v.pil - 1], r = this.rs[v.pil === 2 ? 'autop' : 'pill']; if (!o || !r) return; if (v.pil === 2) _N4.makeRotationY(Math.PI / 2); else _N4.identity(); _N4.setPosition(o[0], o[1], o[2]); this.sit(r[0], _N4.premultiply(M), d, (v.sd * 7.3) % 1); },
-  ride(v, M, d) { if (v.pil && d < 130) this.back(v, M, d); const s = this.rs[v.t.k]; if (s) this.sit(s[v.who % s.length], M, d, v.sd); if (v.t.k === 'auto' && v.who % 5 < 3 && this.rs.autop) this.sit(this.rs.autop[0], M, d, v.sd); }
+  /* inside a bus, near enough to see in: the driver on the right (+z is ahead, so right is -x), and people on some of the benches, at the windows. BENCH: height, forward */
+  BENCH: [[.92, 1.98], [.92, 1.2], [.92, .47], [.92, -.31], [1.09, -1.09], [1.37, -1.85], [1.37, -2.55]],
+  bus(v, M, d) {
+    if (!v.t.pane || d >= LODV[tier][1]) return; const s = this.rs.auto && this.rs.auto[0], c = s && s.fig.clip.r_bus; if (c) this.put(this.pick(s, Math.max(0, d - 5)), _N4.identity().setPosition(-.6485, .36, 4.29).premultiply(M), c[0], c[0], 0, v.sd);
+    const W = typeof SEATED !== 'undefined' && SEATED.S, B = this.BENCH; if (!W || !W.length) return; const full = (.35 + hash(v.who) * .4) * (tier === 'Low' ? .5 : 1);
+    for (let i = 0; i < 14; i++) { const h = hash(v.who * 1.7 + i * 5.3); if (h > full) continue; const m = W[(v.who + i * 5) % W.length], b = B[i >> 1]; this.put(d < 9 ? m.lo : m.far, _N4.identity().setPosition(i & 1 ? .74 : -.74, b[0] - .61, b[1] + .615).premultiply(M), m.f0, m.f0, 0, h * 17.3 % 1); }
+  },
+  ride(v, M, d) { if (v.t.k === 'bus') return this.bus(v, M, d); if (v.pil && d < 130) this.back(v, M, d); const s = this.rs[v.t.k]; if (s) this.sit(s[v.who % s.length], M, d, v.sd); if (v.t.k === 'auto' && v.who % 5 < 3 && this.rs.autop) this.sit(this.rs.autop[0], M, d, v.sd); }
 };
 /* points of one body: first the run to look at, then a lighter one for its shadow; each with the helmet if there is one */
 const bodyIx = (g, n, hel) => { const u = g.userData, k = 'b' + n + (hel ? 'h' : ''); u.ix = u.ix || {}; if (!u.ix[k]) { const a = lodIx(g, n).array, s = lodIx(g, 2 - (n < 1)).array, h = hel && u.raw.h || [], c = new a.constructor(a.length + s.length + h.length * 2); c.set(a); c.set(h, a.length); c.set(s, a.length + h.length); c.set(h, a.length + h.length + s.length); u.ix[k] = { a: new THREE.BufferAttribute(c, 1), n: a.length + h.length, s: s.length + h.length }; } return u.ix[k]; };
+/* the auto driver's seated pose with his arms moved onto a bus wheel: turns for upper arm, forearm and hand (rows of 3 x 4) and the first and last bone of each. The other arm is the mirror image, 19 bones on. Written as one more row of the same picture, so bus drivers share the auto drivers' draw */
+const BUSARM = [[0.964, -0.1964, -0.1793, 0.2649, 0.2636, 0.7941, 0.5476, 0.1765, 0.0348, -0.5752, 0.8173, 0.7286], [0.8957, -0.1173, 0.429, 0.1046, 0.0137, 0.9714, 0.237, 0.1216, -0.4445, -0.2064, 0.8717, 0.4871], [0.5736, 0.0, -0.8192, 0.5659, 0.2027, 0.9689, 0.1419, 0.1177, 0.7937, -0.2474, 0.5557, 0.3623]], BUSB = [[35, 35], [36, 36], [37, 52]];
+function busPose(B, nb, from, to) {
+  const w = nb * 12, a = from * w, z = to * w; B.copyWithin(z, a, a + w);
+  BUSARM.forEach((R, i) => { for (const s of [1, -1]) for (let b = BUSB[i][0]; b <= BUSB[i][1]; b++) { const o = (s > 0 ? b : b + 19) * 12; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { let v = c > 2 ? R[r * 4 + 3] * (r ? 1 : s) : 0; for (let q = 0; q < 3; q++) v += R[r * 4 + q] * (!r === !q ? 1 : s) * B[a + o + q * 4 + c]; B[z + o + r * 4 + c] = v; } } });
+}
 async function loadPeople() {
   const pic = (u, srgb) => img(u).then(i => { const t = tex2(i, srgb); t.flipY = false; return t; });
   const one = async n => {
-    const [g, t, nt] = await Promise.all([loadMesh(`assets/p/${n}.bin`), pic(`assets/p/${n}.webp`, true), pic(`assets/p/${n}_n.webp`, false)]), { nb, nf, ts, clip, raw } = g.userData, B = new Float32Array(nb * 3 * nf * 4);
+    const [g, t, nt] = await Promise.all([loadMesh(`assets/p/${n}.bin`), pic(`assets/p/${n}.webp`, true), pic(`assets/p/${n}_n.webp`, false)]), { nb, nf, ts, clip, raw } = g.userData, ex = clip.r_autod ? 1 : 0, B = new Float32Array(nb * 3 * (nf + ex) * 4);
     for (let i = 0; i < nb * nf; i++) { let x = raw.q[i * 4 + 1], y = raw.q[i * 4 + 2], z = raw.q[i * 4 + 3], w = raw.q[i * 4]; const l = 1 / Math.hypot(x, y, z, w); x *= l; y *= l; z *= l; w *= l; const o = i * 12, k = ts / 32767; B.set([1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), raw.t[i * 3] * k, 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), raw.t[i * 3 + 1] * k, 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y), raw.t[i * 3 + 2] * k], o); }
-    const b = new THREE.DataTexture(B, nb * 3, nf, THREE.RGBAFormat, THREE.FloatType); b.needsUpdate = true; PEOPLE.fig[n] = { n, g, t, nt, b, clip };
+    if (ex) { busPose(B, nb, clip.r_autod[0], nf); clip.r_bus = [nf, 1, 1]; }
+    Gait.trim(n, g); const R = Gait.make(n, B, nb, nf + ex, clip), b = new THREE.DataTexture(R.B, nb * 3, R.nf, THREE.RGBAFormat, THREE.FloatType); b.needsUpdate = true; PEOPLE.fig[n] = { n, g, t, nt, b, clip: R.clip };
   };
   await Promise.all(['khaki', 'sari', 'shirt', 'student', 'office', 'white', 'tunic'].map(one)); PEOPLE.one = one; for (const k in RIDER) PEOPLE.ride[k] = RIDER[k].map(q => { const [n, r] = q.split(':'); return { f: PEOPLE.fig[n], r: 'r_' + r, hel: !/bare$/.test(q) && /moto|moped|scoot2|^me$/.test(r) }; });
 }
@@ -114,7 +135,7 @@ async function loadLife() { await Promise.all([loadTrees(), loadPeople()]); }
 function startLife() { paintArt(); for (const k in VEH) if (VEH[k].g) addVeh(k); Glow.make(); Dust.make(); People.make(); startTrees(); }
 /* one kind of vehicle: those that drive, and those that stand at the kerb */
 function addVeh(kind) {
-  const t = KIND[kind]; if (t) { t.m = [vehSet(kind, t.n), vehSet(kind, t.n, true, 1), vehSet(kind, t.n, true, 2)]; scene.add(...t.m); } Scatter.dirty = true;
+  const t = KIND[kind]; if (t) { t.m = [vehSet(kind, t.n), vehSet(kind, t.n, true, 1), vehSet(kind, t.n, true, 2)]; scene.add(...t.m); if (kind === 'bus') openBus(t); } Scatter.dirty = true;
   const still = (k, lod) => [vehSet(k, 220, true, lod).geometry, VEH[k].mat, true]; for (const [n, k, cap, r, col] of [['pbike', 'moto', 160, 90, null], ['pscoot', 'scooter', 160, 90, KIND.scooter.col], ['pmoped', 'moped', 90, 80, null], ['pauto', 'auto', 40, 160, null], ['pcar', 'hatch', 40, 170, PAINTS], ['cart', 'cart', 24, 150, null]]) if (k === kind) { const o = { col: (col || ['#ffffff']).map(lin) }; const c0 = k === 'cart' ? 22 : 16, c1 = c0 * 2; Scatter.def(n, [still(k, 0)], 0, c0, cap >> 2, o); Scatter.def(n + '1', [still(k, 1)], c0, c1, cap >> 1, { ...o, src: n }); { const [a, b] = Scatter.K[n].slice(-2); a.parts[0].lite = b.parts[0].geometry; } Scatter.def(n + '2', [still(k, 2)], c1, () => Math.min(r, viewR * .3), cap, { ...o, src: n }); }
   if (kind === 'bus') { const o = { col: ['#ffffff', '#2746c8'].map(lin) }, far = () => viewR * .6; Scatter.def('pbus', [still(kind, 0)], 0, 30, 8, o); Scatter.def('pbus1', [still(kind, 1)], 30, 80, 12, { ...o, src: 'pbus' }); Scatter.def('pbus2', [still(kind, 2)], 80, far, 24, { ...o, src: 'pbus' }); } /* city buses standing in the terminus: red, and blue */
 }
@@ -318,7 +339,7 @@ function bumpCars(P, ox, oz, oyaw, odir) {
 let trafT = 0;
 const _N = [];
 function stepTraffic(dt, P) { _cs++; simT += dt;
-  for (const k in KIND) for (const m of KIND[k].m) m.count = 0; People.begin(); Glow.begin(); trafT++;
+  for (const k in KIND) for (const m of KIND[k].m) m.count = 0; if (KIND.bus.pane) KIND.bus.pane.count = 0; People.begin(); Glow.begin(); trafT++;
   me.x = P.x; me.z = P.z; me.y = P.y; me.fx = P.fx; me.fz = P.fz; me.sp = P.sp; me.hl = P.L / 2; me.hw = P.W / 2; const A = []; if (dt) Crowd.tick(dt, P);
   for (const g in RING) RING[g][1] = 0; for (const v of cars) if (v.on) { A.push(v); if (v.jn < 0) RING[v.jn][1] += bulk(v); }
   /* who is close to whom */
@@ -374,10 +395,10 @@ function stepTraffic(dt, P) { _cs++; simT += dt;
       if (bad) { v.x = ox; v.z = oz; v.yaw = oy; fx = v.fx; fz = v.fz; v.s = oldS; if (took) { v.q.unshift(took); v.past = op0; v.rj = orj; v.pe = ope; } v.e = oe; v.d = od; v.off = oo; v.push = op; v.sp = 0; v.rev = 0; v.kx = v.kz = 0; v.stuck += dt * 1.5; dy = 0; v.gb = bad; v.gt = 1.5; if (!v.block) v.block = bad; } }
     v.fx = fx; v.fz = fz; v.tl *= Math.exp(-dt * 5);
     if (far < 16) { let hid = 0; for (let q = 0; q < (view === 0 && mode === 'ride' ? 4 : 1); q++) { const cx = lerp(cam.position.x, P.x, q * .24) - v.x, cz = lerp(cam.position.z, P.z, q * .24) - v.z, g = q ? 0 : view === 0 ? .6 : .3; if (cam.position.y < v.y + (q && t.W < 2 ? 0 : t.W < 2 ? 2.4 : 3.8) && Math.abs(cx * v.fx + cz * v.fz) < t.L / 2 + g && Math.abs(cx * v.fz - cz * v.fx) < t.W / 2 + g) hid = 1; } if (hid) continue; } /* never look out from inside someone else, or have a lorry between the camera and the rider */
-    const m = t.m[far < LODV[tier][0] ? 0 : far < LODV[tier][1] ? 1 : 2], i = m.count++, I = m.aI, st = clamp(dy * 1.6, -.55, .55); v.roll = (v.roll + v.sp / t.r * dt) % 6.28318; v.st = lerp(v.st, st, Math.min(1, dt * 6)); v.br = lerp(v.br, want < v.sp - .5 || v.sp < .3 ? 1 : 0, Math.min(1, dt * 8)); _E.set(-Math.atan(_o.sl), v.yaw, (t.two ? -lean : 0) + v.tl); m.setMatrixAt(i, _M.compose(_P.set(v.x, v.y, v.z), _Q.setFromEuler(_E), _S.setScalar(v.sc))); m.setColorAt(i, v.col); I.setXYZW(i, v.roll, v.st, v.br, v.sd);
+    const m = t.m[far < LODV[tier][0] ? 0 : far < LODV[tier][1] ? 1 : 2], i = m.count++, I = m.aI, st = clamp(dy * 1.6, -.55, .55); v.roll = (v.roll + v.sp / t.r * dt) % 6.28318; v.st = lerp(v.st, st, Math.min(1, dt * 6)); v.br = lerp(v.br, want < v.sp - .5 || v.sp < .3 ? 1 : 0, Math.min(1, dt * 8)); _E.set(-Math.atan(_o.sl), v.yaw, (t.two ? -lean : 0) + v.tl); m.setMatrixAt(i, _M.compose(_P.set(v.x, v.y, v.z), _Q.setFromEuler(_E), _S.setScalar(v.sc))); m.setColorAt(i, v.col); I.setXYZW(i, v.roll, v.st, v.br, v.sd); if (t.pane && m !== t.m[2]) t.pane.setMatrixAt(t.pane.count++, _M);
     if (far < 170) People.ride(v, _M, far); if (far < 260) Glow.car(v, t, far);
   }
-  for (const k in KIND) for (const m of KIND[k].m) if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.aI.needsUpdate = true; Glow.end();
+  for (const k in KIND) for (const m of KIND[k].m) if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.aI.needsUpdate = true; { const q = KIND.bus.pane; if (q && q.count) { q.instanceMatrix.needsUpdate = true; q.material.uniforms.uR.value = LODV[tier][1]; } } Glow.end();
 }
 /* ---------- walkers keep out of walls, poles, vehicles and the player's way ---------- */
 const CROSS = new Map(); /* how far from each end of a street the crossing street begins */

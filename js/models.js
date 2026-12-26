@@ -26,6 +26,8 @@ function vehMat(k) {
     if(uBs>.5&&uBs<1.5){float mb=max(a.r,max(a.g,a.b)),sh=max(max(smoothstep(1.02,1.06,abs(vLP.x)),smoothstep(5.2,5.35,abs(vLP.z))),smoothstep(2.5,2.55,vLP.y))*smoothstep(.12,.3,mb)*step(a.b,a.r+.12)*max(smoothstep(.42,.55,vLP.y),step(.62,min(abs(vLP.z-3.),abs(vLP.z+2.2)))),yl=smoothstep(.12,.3,a.r-a.b)*smoothstep(.1,.25,a.g-a.b),rd=smoothstep(.15,.35,a.r-a.g)*(1.-yl),cr=step(.3,vColor.g);vec3 mr=vec3(.115,.012,.014);
       vec3 q=mix(vColor*(1.-.2*rd),mix(vec3(.62,.54,.36),mr,cr),yl);q=mix(q,mr,cr*max(rd,step(vLP.y,.78)));a=mix(a,q*mix(.75,1.,smoothstep(.2,.9,mb)),sh);}
     if(uBs>.5&&uBs<1.5&&vLP.y<1.12)a=mix(a,vec3(dot(a,vec3(.35,.45,.2)))*vec3(.8,.79,.76),smoothstep(.0,.08,a.b-a.r));
+    /* tube lights inside the bus after dark */
+    if(uBs>.5&&uBs<1.5&&abs(vLP.x)<1.03&&abs(vLP.z)<5.&&vLP.y>1.&&vLP.y<2.57)totalEmissiveRadiance+=a*uNight*.3;
     float l=dot(a,vec3(.3,.6,.1));a=mix(a,min(vColor*l*uGn,1.),smoothstep(.3,.7,b.r)*smoothstep(.62,.46,b.g));
     #endif
     if(uBs>.5){float n4=floor(vI.w*3.99);vec2 q;
@@ -47,6 +49,25 @@ for (const k in VEH) VEH[k].mat = vehMat(k);
 function turnBus(g) {
   const { position: P, normal: N, aW: W } = g.attributes, w1 = Math.round(32767 / 8); for (let i = 0; i < P.count; i++) { P.array[i * 3 + 2] *= -1; N.array[i * N.itemSize + 2] = -Math.max(-127, N.array[i * N.itemSize + 2]); const o = i * 4; if (W.array[o + 2]) { W.array[o] *= -1; if (W.array[o] > 0) W.array[o + 3] = w1; } }
   for (const x of [g.index.array, g.userData.raw.l1, g.userData.raw.l2]) for (let i = 0; i < x.length; i += 3) { const t = x[i + 1]; x[i + 1] = x[i + 2]; x[i + 2] = t; }
+}
+/* Moving buses have real windows. The model has a full inside (seats, wheel, rails) behind dark panes, so the panes are taken out of its points and drawn as one see-through mesh for all buses.
+   PANE: which triangles are glass, from and to, near and middle model. They belong to assets/v/bus.bin: work them out again if that file changes (glass is what the mask sheet marks smooth .05, metal .59) */
+const PANE = [[22257, 22293, 22295, 22578], [1236, 1360, 1362, 1368, 1369, 1390, 1393, 1405, 1621, 1622, 1623, 1624, 1732, 1733, 1743, 1744, 1752, 1753, 1763, 1764, 1768, 1770, 1772, 1773, 1781, 1782, 1790, 1791, 1799, 1800, 1819, 1820, 1849, 1850, 1853, 1854, 1871, 1872, 1883, 1884, 1885, 1886]];
+function openBus(t) {
+  const g = VEH.bus.g, A = g.index.array, B = g.userData.raw.l1, p = g.attributes.position; if (A.length !== 90000 || B.length !== 10701) return;
+  /* the steering wheel: a little larger and higher. The middle model had lost it */
+  for (let i = 44120; i < 44393; i++) p.setXYZ(i, (p.getX(i) + .6485) * 1.15 - .6485, (p.getY(i) - 1.389) * 1.15 + 1.449, (p.getZ(i) - 4.774) * 1.15 + 4.774); const wheel = A.subarray(24063 * 3, 24271 * 3), glass = [];
+  [A, B].forEach((a, n) => { const o = []; let f = 0; for (let i = 0; i < PANE[n].length; i += 2) { const [u, v] = [PANE[n][i] * 3, PANE[n][i + 1] * 3]; for (; f < u; f++) o.push(a[f]); for (; f < v; f++) if (!n) glass.push(a[f]); } for (; f < a.length; f++) o.push(a[f]); if (n) o.push(...wheel); t.m[n].geometry.setIndex(new THREE.BufferAttribute(new A.constructor(o), 1)); });
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', p); q.setAttribute('normal', g.attributes.normal); q.setIndex(new THREE.BufferAttribute(new A.constructor(glass), 1));
+  /* uR: from here on the plain model with dark panes is drawn, so the glass has to be as dark by then. It must not write alpha, which holds the distance */
+  const m = t.pane = new THREE.InstancedMesh(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: 5, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201, uniforms: { uSky: U.uSky, uSunD: U.uSunD, uSunC: skyU.sunC, uNight: U.uNight, uR: { value: 38 } },
+    vertexShader: 'varying vec3 w,n;varying float k;uniform float uR;void main(){vec4 q=modelMatrix*instanceMatrix*vec4(position,1.);w=q.xyz;n=mat3(modelMatrix)*mat3(instanceMatrix)*normal;k=smoothstep(.78,.98,distance((modelMatrix*instanceMatrix[3]).xyz,cameraPosition)/uR);gl_Position=projectionMatrix*viewMatrix*q;}',
+    fragmentShader: `uniform vec3 uSky,uSunD,uSunC;uniform float uNight;varying vec3 w,n;varying float k;${HASH}void main(){vec3 V=normalize(w-cameraPosition),N=normalize(n);float c=clamp(-dot(V,N),0.,1.),F=.045+.7*pow(1.-c,4.);vec3 R=reflect(V,N);
+     float t=.06+.13*ns(vec2(atan(R.z,R.x)*9.,1.)),up=smoothstep(t-.02,t+.03,R.y);vec3 col=mix(uSky*vec3(.24,.24,.18),uSky*(1.1+.5*smoothstep(.5,.0,R.y)),up);float s=max(dot(R,uSunD),0.);col+=uSunC*(pow(s,900.)*4.+pow(s,24.)*.1)*up;
+     float a=clamp(F+.02+.03*ns(w.xy*7.+w.z*5.),0.,.85)*(1.-.35*uNight);gl_FragColor=vec4(mix(col,col*F+.004,k),mix(a,1.,k));
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+    }` }), t.n); m.frustumCulled = false; m.count = 0; scene.add(m);
 }
 async function loadVeh(k) { const v = VEH[k], [g, a, b] = await Promise.all([loadMesh(`assets/v/${k}.bin`), img(`assets/v/${k}_c.webp`), img(`assets/v/${k}_m.webp`)]); if (k === 'bus') turnBus(g); v.g = g; v.mat.sheets.a.value = tex2(a, true); v.mat.sheets.b.value = tex2(b, false); for (const t of [v.mat.sheets.a.value, v.mat.sheets.b.value]) t.flipY = false; g.computeBoundingBox(); v.H = g.boundingBox.max.y; }
 /* a set of instances of a vehicle; own geometry object because each set has its own wheel state */
@@ -1143,7 +1164,7 @@ const HOODS = [['Besant Nagar', 'பெசன்ட் நகர்', 12.998, 80
       for (const s of [-1, 1]) { m.push(s * HW, 0, (F - 8 + B) / 2, s * 1.5708); const L = F - 8 - B; Dwall(m, -L / 2, L / 2, 0, H, [], R); corn(m, -L / 2, L / 2, H - .5); m.pop(); } m.push(0, 0, B, Math.PI); Dwall(m, -HW, HW, 0, H, [], R); corn(m, -HW, HW, H - .5); m.pop(); Dfr(m, [-HW, HW, B, F], [-HW + 5, HW - 5, (B + F) / 2 - .1, (B + F) / 2 + .1], H + .1, H + 3.6, '#5f3a30');
       /* long red and white canopy over the drop-off */
       for (let i = 0, n = 22; i < n; i++) { const x0 = -HW + i * 2 * HW / n, x1 = x0 + 2 * HW / n, c = i % 4 === 3 ? '#eceae4' : '#b5483f'; for (let k = 0; k < 4; k++) { const z0 = F + 1.6 + k * 1.5, z1 = z0 + 1.5, y = t => 4.3 + Math.sin((t - F - 1.6) / 6 * Math.PI) * .9, P = [[x0, y(z1), z1], [x1, y(z1), z1], [x1, y(z0), z0], [x0, y(z0), z0]]; Dq(m, ...P, c); Dq(m, P[3], P[2], P[1], P[0], '#c9c4ba'); } if (i % 2) for (const z of [F + 2, F + 7.2]) m.cyl(.1, .1, 4.4, x0, 2.2, z, '#5c6468', 6); }
-      Dpave(m, -HW - 6, HW + 6, F, F + 30, '#8d877c', .04); for (let i = -6; i <= 6; i++) Dpave(m, i * 9 - .08, i * 9 + .08, F + 12, F + 18, '#dcd8cc', .06);
+      Dpave(m, -HW, HW, F, F + 9, '#8d877c', .04); /* the forecourt itself is in central.js */
     });
     Dsolid(b, Drect(-HW, HW, B, F)); for (const u of [-30, 0, 30]) Dsolid(b, Drect(u - 4, u + 4, F - 1, F + 1));
     { const c = Dput(b, -HW - 14, 16); if (!nearRoad2D(...c)) { place(c[0], c[1], b.ry, m => { m.cyl(.16, .34, 32, 0, 16, 0, '#d8d8d4', 10); [['#e87f1c', 29.6], ['#f2f0ea', 27.8], ['#1c7a3a', 26]].forEach(([k, y]) => m.cloth([.2, y - .9, 0], [8.8, y - 1.5, 0], [8.8, y + .3, 0], [.2, y + .9, 0], 14, 2, k, u => .7 * Math.min(1, u * 1.6))); m.ball(.35, 0, 32.2, 0, '#d8b04a', 0, 1); }); solid(c[0], c[1], .8, .8); } }

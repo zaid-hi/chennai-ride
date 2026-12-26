@@ -12,27 +12,33 @@ const vec3 mDust=vec3(.31,.262,.2);
 `,
   /* for materials that carry the wall pictures (tW). Layers 4 and 5 are evened-out photographs of bleached and flaking plaster: .214 means no change */
   wall: `/* a painted wall that has stood through years of sun and rain. u metres along and up from the ground, top metres down from its upper edge, sd its own number, age 0..1 */
+/* Shade shows every cloudy patch two to three times as strongly as sun does, and pale paint hits the .68 ceiling below, so patches used to change hue as well.
+   So a wall has a calmer colour for sky light. mCl: how much the cloudy pictures have changed the colour so far (a caller may start it off).
+   mSh: calm colour over full colour; engine.js lays it on the sky light where the sun does not reach. Streaks, damp and dust stay in both */
+vec3 mCl=vec3(1.),mSh=vec3(1.);
 vec3 mWall(vec3 c,vec2 u,float top,float sd,float age,inout float rg){
  /* Besant Nagar (the box in bn-kit.js) is repainted every few years: far less patching and staining there */
  float bn=step(-700.,vWP.x)*step(vWP.x,650.)*step(3900.,vWP.z)*step(vWP.z,5450.),pk=1.-bn*(1.-smoothstep(.45,.75,age))*.72;age*=mix(1.,.6,bn*(1.-smoothstep(.5,.8,age)));
  float a=ns(u*.17+sd*13.),b=ns(u*.61+sd*5.),n=ns(u*2.7+sd*9.);
- {float m=max(c.r,max(c.g,c.b));c=mFade(c,min(.06+.2*a+.1*age+.14*smoothstep(.72,.97,1.-min(c.g,c.b)/max(m,.001))*smoothstep(.04,.15,m),.8));}c*=.9+.22*a+.18*b;
+ {float m=max(c.r,max(c.g,c.b));c=mFade(c,min(.06+.2*a+.1*age+.14*smoothstep(.72,.97,1.-min(c.g,c.b)/max(m,.001))*smoothstep(.04,.15,m),.8));}float tn=.9+.22*a+.18*b;c*=tn;mCl*=tn;
  /* each wall has the stain pictures its own way: turned left or right, larger or smaller, drawn out here and there, strong on one stretch and nearly gone on the next */
  float v1=fract(sd*13.7+.31),v2=fract(sd*29.3+.17),bl=mix(.2,1.35,smoothstep(.3,.68,a*.65+b*.35))*(.5+.6*v2);vec2 uq=vec2(v1<.5?u.x:-u.x,-u.y)+vec2(a*1.5+v2*5.,b*.35-a*1.1);
- vec3 p4=texture(tW,vec3(uq*(.15+.13*v2)+sd*7.,4.)).rgb*4.67;p4=mix(vec3(mLum(p4)),p4,.45);float pe=step(.8,h1(vec2(sd*91.7,3.1)));c*=mix(vec3(1.),p4,min((.28+.5*pe)*pk*bl,1.));
- if(age>.4&&uMQ>.5){vec3 p5=texture(tW,vec3(vec2(-uq.x,uq.y)*(.12+.1*v1)+sd*3.,5.)).rgb*4.67;p5=mix(vec3(mLum(p5)),p5,.35);c*=mix(vec3(1.),clamp(p5,.55,1.3),min((age-.4)*(.3+.85*pe)*(.6+.6*v1),1.)*smoothstep(.45,.65,b*.6+a*.4));}
+ vec3 p4=texture(tW,vec3(uq*(.15+.13*v2)+sd*7.,4.)).rgb*4.67;p4=mix(vec3(mLum(p4)),p4,.45);float pe=step(.8,h1(vec2(sd*91.7,3.1)));p4=mix(vec3(1.),p4,min((.28+.5*pe)*pk*bl,1.));c*=p4;mCl*=p4;
+ if(age>.4&&uMQ>.5){vec3 p5=texture(tW,vec3(vec2(-uq.x,uq.y)*(.12+.1*v1)+sd*3.,5.)).rgb*4.67;p5=mix(vec3(mLum(p5)),p5,.35);p5=mix(vec3(1.),clamp(p5,.55,1.3),min((age-.4)*(.3+.85*pe)*(.6+.6*v1),1.)*smoothstep(.45,.65,b*.6+a*.4));c*=p5;mCl*=p5;}
  vec2 rp=(u+vec2(sd*31.,0.))/vec2(4.7,3.2),ri=floor(rp),rf=fract(rp);float rh=h1(ri+sd*17.);
  if(rh<.16*age+.04){vec2 lo=vec2(.08+rh*2.,.1),hi=vec2(.55+rh*2.2,.62+rh*2.);rf+=(n-.5)*.03;float k=step(lo.x,rf.x)*step(rf.x,hi.x)*step(lo.y,rf.y)*step(rf.y,hi.y);c=mix(c,mix(mFade(c,.5)*1.16,vec3(.4,.38,.34),step(.11,rh)*.6),k*.7);}
  /* rain runs: from the parapet, and from under every sill */
  float s1=ns(vec2(u.x*4.3+sd*50.,u.y*.16)),s2=ns(vec2(u.x*1.15+sd*7.,u.y*.1+3.)),s3=uMQ>.5?ns(vec2(u.x*13.+sd*3.,u.y*.35)):s1;
  float run=smoothstep(.46,.68,s1*.55+s3*.25+s2*.3),fy=fract(u.y/3.2)*3.2;
- float w=run*(1.05*exp(-max(top,0.)*.5)+.6*smoothstep(.95,.75,fy)*exp((fy-.9)*1.5)*step(1.6,u.y)*smoothstep(.45,.7,ns(vec2(u.x*.8+sd*21.,floor(u.y/3.2)*3.7))));
+ float w=run*1.05*exp(-max(top,0.)*.5);if(run>0.&&fy<.95&&u.y>=1.6)w+=run*.6*smoothstep(.95,.75,fy)*exp((fy-.9)*1.5)*smoothstep(.45,.7,ns(vec2(u.x*.8+sd*21.,floor(u.y/3.2)*3.7)));
  w+=.16*smoothstep(.55,.85,s1*.6+s2*.5);
  c=mix(c,c*vec3(.36,.345,.31)+vec3(.006),clamp(w,0.,1.)*(.45*mix(.5,1.,pk)+.5*age));
  /* wet foot of the wall: black-green algae, then a splash of road dust */
  float ft=smoothstep(.95,.05,u.y+(b-.5)*1.3+(n-.5)*.5);c=mix(c,mix(c*vec3(.42,.43,.36),vec3(.05,.058,.038),.45*n),ft*(.4*mix(.6,1.,pk)+.5*age));
- c=mix(c,mDust*.8,smoothstep(.55,0.,u.y+(n-.5)*.35)*.5);
- rg=clamp(rg+.05*a-.12*ft,.05,1.);return min(c,vec3(.68));}
+ float du=smoothstep(.55,0.,u.y+(n-.5)*.35)*.5;c=mix(c,mDust*.8,du);
+ /* the calm colour: a third of the clouds, and a soft ceiling that keeps the hue */
+ vec3 cs=c*mix(.35+.65/max(mCl,vec3(.25)),vec3(1.),du);float cm=max(cs.r,max(cs.g,cs.b)),cx=max(cm-.56,0.);cs*=(min(cm,.56)+cx/(1.+cx*5.))/max(cm,.001);
+ c=min(c,vec3(.68));mSh=cs/max(c,vec3(.01));rg=clamp(rg+.05*a-.12*ft,.05,1.);return c;}
 `,
   tail: `/* dust that settles on whatever looks up */
 vec3 mSettle(vec3 c,float up,vec2 q,float k,inout float rg){float d=smoothstep(.45,.95,up)*k*(.35+.65*smoothstep(.25,.75,ns(q*1.7)*.6+ns(q*7.3)*.4));rg=mix(rg,.93,d);return mix(c,mDust,d);}

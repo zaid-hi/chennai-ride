@@ -174,6 +174,7 @@ uniform float uSh,uFr;uniform sampler2D tLm;uniform float uPost,uT,uNight,uWet,u
       .replace('#include <normal_fragment_maps>', o.norm ? `{${o.norm}\n normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}` : '')
       .replace('#include <aomap_fragment>', o.basic ? 'reflectedLight.indirectDiffuse*=pA;' : `{vec3 bN=normalize((vec4(normal,0.)*viewMatrix).xyz);
         reflectedLight.indirectDiffuse=reflectedLight.indirectDiffuse*pA*mix(.12,1.,pSV)+RECIPROCAL_PI*material.diffuseColor*pA*(uBG*(.55-.45*bN.y)*(.35+.65*pSV)*exp(-max(vWP.y,0.)*.05)+uBW*(1.-pSV*.8)*(.62-.38*dot(bN,vec3(uSunD.x,0.,uSunD.z))));}
+        ${MT && /mWall\(/.test(o.frag || '') ? 'reflectedLight.indirectDiffuse*=mix(mSh,vec3(1.),min(reflectedLight.directDiffuse.g/(reflectedLight.indirectDiffuse.g+1e-4),1.));' : ''}
         reflectedLight.indirectSpecular*=mix(1.,pA,.6);`)
       .replace('#include <lights_fragment_maps>', `float pSV=skyV(vWP,normalize((vec4(normal,0.)*viewMatrix).xyz));
         #if defined( USE_ENVMAP ) && defined( RE_IndirectDiffuse )
