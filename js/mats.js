@@ -13,9 +13,11 @@ const vec3 mDust=vec3(.31,.262,.2);
   /* for materials that carry the wall pictures (tW). Layers 4 and 5 are evened-out photographs of bleached and flaking plaster: .214 means no change */
   wall: `/* a painted wall that has stood through years of sun and rain. u metres along and up from the ground, top metres down from its upper edge, sd its own number, age 0..1 */
 vec3 mWall(vec3 c,vec2 u,float top,float sd,float age,inout float rg){
+ /* Besant Nagar (the box in bn-kit.js) is repainted every few years: far less patching and staining there */
+ float bn=step(-700.,vWP.x)*step(vWP.x,650.)*step(3900.,vWP.z)*step(vWP.z,5450.),pk=1.-bn*(1.-smoothstep(.45,.75,age))*.72;age*=mix(1.,.6,bn*(1.-smoothstep(.5,.8,age)));
  float a=ns(u*.17+sd*13.),b=ns(u*.61+sd*5.),n=ns(u*2.7+sd*9.);
  {float m=max(c.r,max(c.g,c.b));c=mFade(c,min(.06+.2*a+.1*age+.14*smoothstep(.72,.97,1.-min(c.g,c.b)/max(m,.001))*smoothstep(.04,.15,m),.8));}c*=.9+.22*a+.18*b;
- vec3 p4=texture(tW,vec3(u*vec2(.26,-.26)+sd*7.,4.)).rgb*4.67;p4=mix(vec3(mLum(p4)),p4,.45);float pe=step(.8,h1(vec2(sd*91.7,3.1)));c*=mix(vec3(1.),p4,.28+.5*pe);
+ vec3 p4=texture(tW,vec3(u*vec2(.26,-.26)+sd*7.,4.)).rgb*4.67;p4=mix(vec3(mLum(p4)),p4,.45);float pe=step(.8,h1(vec2(sd*91.7,3.1)));c*=mix(vec3(1.),p4,(.28+.5*pe)*pk);
  if(age>.4&&uMQ>.5){vec3 p5=texture(tW,vec3(u*vec2(.21,-.21)+sd*3.,5.)).rgb*4.67;p5=mix(vec3(mLum(p5)),p5,.35);c*=mix(vec3(1.),clamp(p5,.55,1.3),(age-.4)*(.3+.85*pe)*smoothstep(.45,.65,b*.6+a*.4));}
  vec2 rp=(u+vec2(sd*31.,0.))/vec2(4.7,3.2),ri=floor(rp),rf=fract(rp);float rh=h1(ri+sd*17.);
  if(rh<.16*age+.04){vec2 lo=vec2(.08+rh*2.,.1),hi=vec2(.55+rh*2.2,.62+rh*2.);rf+=(n-.5)*.03;float k=step(lo.x,rf.x)*step(rf.x,hi.x)*step(lo.y,rf.y)*step(rf.y,hi.y);c=mix(c,mix(mFade(c,.5)*1.16,vec3(.4,.38,.34),step(.11,rh)*.6),k*.7);}
@@ -24,9 +26,9 @@ vec3 mWall(vec3 c,vec2 u,float top,float sd,float age,inout float rg){
  float run=smoothstep(.46,.68,s1*.55+s3*.25+s2*.3),fy=fract(u.y/3.2)*3.2;
  float w=run*(1.05*exp(-max(top,0.)*.5)+.6*smoothstep(.95,.75,fy)*exp((fy-.9)*1.5)*step(1.6,u.y)*smoothstep(.45,.7,ns(vec2(u.x*.8+sd*21.,floor(u.y/3.2)*3.7))));
  w+=.16*smoothstep(.55,.85,s1*.6+s2*.5);
- c=mix(c,c*vec3(.36,.345,.31)+vec3(.006),clamp(w,0.,1.)*(.45+.5*age));
+ c=mix(c,c*vec3(.36,.345,.31)+vec3(.006),clamp(w,0.,1.)*(.45*mix(.5,1.,pk)+.5*age));
  /* wet foot of the wall: black-green algae, then a splash of road dust */
- float ft=smoothstep(.95,.05,u.y+(b-.5)*1.3+(n-.5)*.5);c=mix(c,mix(c*vec3(.42,.43,.36),vec3(.05,.058,.038),.45*n),ft*(.4+.5*age));
+ float ft=smoothstep(.95,.05,u.y+(b-.5)*1.3+(n-.5)*.5);c=mix(c,mix(c*vec3(.42,.43,.36),vec3(.05,.058,.038),.45*n),ft*(.4*mix(.6,1.,pk)+.5*age));
  c=mix(c,mDust*.8,smoothstep(.55,0.,u.y+(n-.5)*.35)*.5);
  rg=clamp(rg+.05*a-.12*ft,.05,1.);return min(c,vec3(.68));}
 `,

@@ -59,7 +59,7 @@ const RIDER = { me: ['shirt:me'], moto: ['student:moto1', 'office:moto2'], moped
 const People = {
   sets: {}, rs: {}, make() {
     this.all = []; for (const n in PEOPLE.fig) this.add(n);
-    for (const k in PEOPLE.ride) this.rs[k] = PEOPLE.ride[k].map(w => { const a = this.set(w, 12, false); a.lo = this.set(w, 30, false, 1); a.far = this.set(w, 56, false, 2); return a; }); for (const m of Object.values(this.rs).flat()) this.all.push(...this.kin(m));
+    for (const k in PEOPLE.ride) this.rs[k] = PEOPLE.ride[k].map(w => { const b = k === 'autop' ? 2 : 1, a = this.set(w, 12 * b, false); a.lo = this.set(w, 30 * b, false, 1); a.far = this.set(w, 56, false, 2); return a; }); for (const m of Object.values(this.rs).flat()) this.all.push(...this.kin(m)); if (typeof SEATED !== 'undefined') SEATED.make(this);
   },
   kin: m => m.kin = m.lo.kin = m.far.kin = [m.far, m.lo, m],
   add(n) { const w = PEOPLE.fig[n], a = this.set(w, 14, true); a.lo = this.set(w, 30, true, 1); a.far = this.set(w, 60, true, 2); this.all.push(...this.kin(a)); this.sets[n] = a; },
@@ -116,12 +116,13 @@ function startLife() { paintArt(); for (const k in VEH) if (VEH[k].g) addVeh(k);
 function addVeh(kind) {
   const t = KIND[kind]; if (t) { t.m = [vehSet(kind, t.n), vehSet(kind, t.n, true, 1), vehSet(kind, t.n, true, 2)]; scene.add(...t.m); } Scatter.dirty = true;
   const still = (k, lod) => [vehSet(k, 220, true, lod).geometry, VEH[k].mat, true]; for (const [n, k, cap, r, col] of [['pbike', 'moto', 160, 90, null], ['pscoot', 'scooter', 160, 90, KIND.scooter.col], ['pmoped', 'moped', 90, 80, null], ['pauto', 'auto', 40, 160, null], ['pcar', 'hatch', 40, 170, PAINTS], ['cart', 'cart', 24, 150, null]]) if (k === kind) { const o = { col: (col || ['#ffffff']).map(lin) }; const c0 = k === 'cart' ? 22 : 16, c1 = c0 * 2; Scatter.def(n, [still(k, 0)], 0, c0, cap >> 2, o); Scatter.def(n + '1', [still(k, 1)], c0, c1, cap >> 1, { ...o, src: n }); { const [a, b] = Scatter.K[n].slice(-2); a.parts[0].lite = b.parts[0].geometry; } Scatter.def(n + '2', [still(k, 2)], c1, () => Math.min(r, viewR * .3), cap, { ...o, src: n }); }
+  if (kind === 'bus') { const o = { col: ['#ffffff', '#2746c8'].map(lin) }, far = () => viewR * .6; Scatter.def('pbus', [still(kind, 0)], 0, 30, 8, o); Scatter.def('pbus1', [still(kind, 1)], 30, 80, 12, { ...o, src: 'pbus' }); Scatter.def('pbus2', [still(kind, 2)], 80, far, 24, { ...o, src: 'pbus' }); } /* city buses standing in the terminus: red, and blue */
 }
 const PAINTS = ['#e8e8e6', '#dcdcda', '#b9bcbe', '#7d8184', '#26282b', '#8c1f1a', '#1f3350', '#5b2320', '#c9c2b2', '#3f4c3c'];
 const KIND = {
   moto: { L: 2, W: .8, sp: 1.15, n: 44, r: .3, col: ['#ffffff'] }, scooter: { L: 1.8, W: .75, sp: 1, n: 30, r: .22, col: ['#e8e8e6', '#7d8184', '#8c1f1a', '#1f3350', '#c9c2b2', '#5b2320', '#4a6a72'] }, moped: { L: 1.9, W: .75, sp: .85, n: 12, r: .26, col: ['#ffffff'] },
   auto: { L: 2.7, W: 1.35, sp: .85, n: 32, r: .23, col: ['#ffffff'] }, hatch: { L: 3.85, W: 1.7, sp: 1.05, n: 11, r: .31, col: PAINTS }, compact: { L: 3.75, W: 1.65, sp: 1, n: 8, r: .28, col: PAINTS }, sedan: { L: 4.35, W: 1.72, sp: 1.05, n: 8, r: .3, col: PAINTS },
-  van: { L: 3.4, W: 1.55, sp: .95, n: 6, r: .29, col: ['#e8e8e6', '#dcdcda', '#b9bcbe'] }, amby: { L: 4.35, W: 1.7, sp: .9, n: 4, r: .32, col: ['#e6e2d6', '#d9b13a', '#e8e8e6'] }, bus: { L: 11.2, W: 2.6, sp: .8, n: 9, r: .5, col: ['#b5231c', '#a81d18', '#dcc48c', '#b5231c'] }, lorry: { L: 9, W: 2.6, sp: .72, n: 3, r: .5, col: ['#ffffff'] }, truck: { L: 6.1, W: 2.2, sp: .8, n: 5, r: .36, col: ['#d9d9d6', '#c9a13a', '#3c5f7e', '#e8e8e6'] }
+  van: { L: 3.4, W: 1.55, sp: .95, n: 6, r: .29, col: ['#e8e8e6', '#dcdcda', '#b9bcbe'] }, amby: { L: 4.35, W: 1.7, sp: .9, n: 4, r: .32, col: ['#e6e2d6', '#d9b13a', '#e8e8e6'] }, bus: { L: 11.2, W: 2.6, sp: .8, n: 9, r: .5, col: ['#b5231c', '#a81d18', '#dcc48c', '#b5231c', '#2350a8'] }, lorry: { L: 9, W: 2.6, sp: .72, n: 3, r: .5, col: ['#ffffff'] }, truck: { L: 6.1, W: 2.2, sp: .8, n: 5, r: .36, col: ['#d9d9d6', '#c9a13a', '#3c5f7e', '#e8e8e6'] }
 };
 const cars = [], walkers = [], cows = [], birds = [], _o = {}, _q = {}, _M = new THREE.Matrix4(), _N4 = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(0, 0, 0, 'YXZ'), _P = new THREE.Vector3(), _S = new THREE.Vector3(1, 1, 1), _C = new THREE.Color();
 for (const k in KIND) { const t = KIND[k]; t.k = k; t.m = []; t.two = t.W < 1; for (let i = 0; i < t.n; i++) cars.push({ t, on: false, col: lin(k === 'bus' ? t.col[i % 4] : pick(t.col)), x: 0, z: 0, y: 0, yaw: 0, fx: 0, fz: 1, sp: 0, stuck: 0, ghost: 0, push: 0, off: 0, roll: 0, sd: Math.random(), br: 0, who: Math.random() * 97 | 0, st: 0 }); }
@@ -470,9 +471,9 @@ function stepLife(dt, P, t) {
       if (!fresh && (inView(p.x, p.z) || p.st === 'talk' && inView(p.x + Math.sin(p.yaw) * .92, p.z + Math.cos(p.yaw) * .92))) { const q = walkers[walkers.indexOf(p) + 1]; if (q && q.tie === p) q.tie = null; p.on = false; p.st = 0; continue; } }
     stepWalker(p, dt, P, t);
     if (p.e && !(p.ck > t)) { p.ck = t + .4; p.sunk = !p.e.bw && decksAt(p.x, p.z).some(d => d.d < d.hw + .5 && d.h > .15 && d.h < 2.3); } if (p.e && p.sunk) continue; /* not inside a flyover ramp */
-    p.y = lerp(p.y, p.e && p.e.bw ? _o.y + (p.e.c < 5 ? .15 : .03) : p.e && p.e.c < 3 ? groundH(p.x, p.z) : 0, Math.min(1, dt * 10)); p.fx = Math.sin(p.yaw); p.fz = Math.cos(p.yaw); People.show(p, t, dt);
+    p.y = lerp(p.y, p.e && p.e.bw ? _o.y + (p.e.c < 5 ? .15 : .03) : p.e && p.e.c < 3 ? groundH(p.x, p.z) : p.e && p.e.py || 0, Math.min(1, dt * 10)); p.fx = Math.sin(p.yaw); p.fz = Math.cos(p.yaw); People.show(p, t, dt);
   }
-  People.end(); for (const p of walkers) p.init = 1;
+  if (typeof SEATED !== 'undefined') SEATED.draw(t); People.end(); for (const p of walkers) p.init = 1;
   const nt = timeName === 'Night'; birdM.visible = !nt; birds.forEach((b, i) => { b.a += b.s * dt; const f = Math.sin(t * 9 + b.p); _E.set(0, b.a + Math.PI / 2, .25); birdM.setMatrixAt(i, _M.compose(_P.set(P.x + 40 + Math.sin(b.a) * b.r, b.h + Math.sin(t + b.p), P.z - 40 + Math.cos(b.a) * b.r), _Q.setFromEuler(_E), _S.set(1, f * 2.4, 1))); }); birdM.instanceMatrix.needsUpdate = true;
 }
 /* MRTS train, up and down the raised line */

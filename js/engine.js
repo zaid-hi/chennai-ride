@@ -188,7 +188,7 @@ if(material.roughness<.3){vec3 gH=normalize(geometryViewDir+directionalLights[0]
 ` : '') + (shiny(o) ? `#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
 if(uSSR>.5&&material.roughness<.34){vec3 rR=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz);vec4 sr=ssr(vWP,rR,normalize(vWN)*sign(dot(vWN,cameraPosition-vWP)));radiance=mix(radiance,sr.rgb,sr.a*smoothstep(.34,.2,material.roughness));}
 #endif` : ''))
-      .replace('#include <opaque_fragment>', `{vec3 hL=diffuseColor.rgb*headL(vWP);outgoingLight+=hL/(1.+dot(hL,vec3(.33))*mix(2.6,.5,uPost))+diffuseColor.rgb*streetL(vWP,wn)*pA;}${o.last || ''}\noutgoingLight=haze(outgoingLight,vWP);\n#include <opaque_fragment>\ngl_FragColor.a=mix(1.,1./gl_FragCoord.w,uPost);`);
+      .replace('#include <opaque_fragment>', `{vec3 hL=diffuseColor.rgb*headL(vWP);outgoingLight+=hL/(1.+dot(hL,vec3(.33))*mix(2.6,.5,uPost))+diffuseColor.rgb*streetL(vWP,wn)*pA;}${o.last || ''}\noutgoingLight=haze(outgoingLight,vWP);${o.far || ''}\n#include <opaque_fragment>\ngl_FragColor.a=mix(1.,1./gl_FragCoord.w,uPost);`);
   };
   mat.customProgramCacheKey = () => (o.key || 'plain') + tx.length + (glossy(o) ? 's' : ''); return mat;
 }
@@ -294,7 +294,7 @@ const Open = (() => {
   setInterval(() => { if (O.n && U.uNight.value > .3 && !document.hidden) lamps(); }, 700);
   function lamps() {
     let n = 0; 
-    if (typeof Scatter !== 'undefined') for (const [k, hs] of [['lamp', [1.75]], ['lamp2', [-2.2, 2.2]], ['lantern', [0]]]) for (const g of Scatter.K[k] || []) { const a = g.parts[0].instanceMatrix.array; for (let i = 0; i < g.c; i++) { const o = i * 16, x = a[o + 12], z = a[o + 14]; if (Math.abs(x - O.x) > 145 || Math.abs(z - O.z) > 145) continue; for (const h of hs) if (n < 600) la.setXYZW(n++, x + a[o + 8] * h, z + a[o + 10] * h, 0, hash(Math.round(x / 90) * 7 + Math.round(z / 90))); } }
+    if (typeof Scatter !== 'undefined') for (const [k, hs] of [['lamp', [1.75]], ['lamp2', [-2.2, 2.2]], ['lamp3', [0]], ['lantern', [0]]]) for (const g of Scatter.K[k] || []) { const a = g.parts[0].instanceMatrix.array; for (let i = 0; i < g.c; i++) { const o = i * 16, x = a[o + 12], z = a[o + 14]; if (Math.abs(x - O.x) > 145 || Math.abs(z - O.z) > 145) continue; for (const h of hs) if (n < 600) la.setXYZW(n++, x + a[o + 8] * h, z + a[o + 10] * h, 0, hash(Math.round(x / 90) * 7 + Math.round(z / 90))); } }
     lg.instanceCount = n; la.needsUpdate = true; const r = renderer.getRenderTarget(), e = renderer.shadowMap.enabled; renderer.shadowMap.enabled = false; renderer.setRenderTarget(lrt); renderer.render(ls, oc); renderer.setRenderTarget(r); renderer.shadowMap.enabled = e; U.tLm.value = lrt.texture;
   }
   const f = renderer.shadowMap.render; renderer.shadowMap.render = function (l, sc, cm) { if (O.want && sc === scene && cm === cam) { O.want = false; const a = this.needsUpdate, b = this.autoUpdate; this.autoUpdate = true; f.call(this, [L], sc, cm); this.autoUpdate = b; this.needsUpdate = a; O.drawn = true; } f.call(this, l, sc, cm); };
@@ -434,7 +434,7 @@ const Post = (() => {
   function airSet() {
     const s = U.uSunD.value, day = 1 - Math.min(1, U.uNight.value * 1.6), low = smooth(.72, .3, s.y), wetA = U.uWet.value; aiU.uCM.value.copy(cam.matrixWorld); const e = _air.copy(s).transformDirection(cam.matrixWorldInverse); const front = e.z < -.05; if (front) { const t = P.value; aiU.uSun.value.x = e.x / -e.z / t.x * .5 + .5; aiU.uSun.value.y = e.y / -e.z / t.y * .5 + .5; }
     aiU.uSun.value.z = front ? day * (1 - wetA) * lerp(.035, .3, low) : 0; aiU.uSun.value.w = lerp(14, 5, low); aiU.uSC.value.copy(sun.color).multiplyScalar(1.1); aiU.uMist.value = .016 + wetA * .012; aiU.uLm.value = smooth(.45, 1, U.uNight.value);
-    if (aiU.uLm.value > .01 && --lampT < 0) { lampT = 12; const near = []; for (const [n, hs] of [['lamp', [1.75]], ['lamp2', [-2.2, 2.2]]]) for (const k of Scatter.K[n] || []) { const a = k.parts[0].instanceMatrix.array; for (let i = 0; i < k.c; i++) { const o = i * 16, x = a[o + 12], z = a[o + 14], d = (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2; if (d < 8100) for (const h of hs) near.push([d, x + a[o + 8] * h, (n === 'lamp' ? 7.8 : 9.25) + a[o + 13], z + a[o + 10] * h]); } } near.sort((p, q) => p[0] - q[0]); Lp.forEach((v, i) => { const q = near[i]; if (q) v.set(q[1], q[2], q[3], smooth(90, 55, Math.sqrt(q[0]))); else v.w = 0; }); }
+    if (aiU.uLm.value > .01 && --lampT < 0) { lampT = 12; const near = []; for (const [n, hs] of [['lamp', [1.75]], ['lamp2', [-2.2, 2.2]], ['lamp3', [0]]]) for (const k of Scatter.K[n] || []) { const a = k.parts[0].instanceMatrix.array; for (let i = 0; i < k.c; i++) { const o = i * 16, x = a[o + 12], z = a[o + 14], d = (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2; if (d < 8100) for (const h of hs) near.push([d, x + a[o + 8] * h, (n === 'lamp' ? 7.8 : n === 'lamp3' ? 5.3 : 9.25) + a[o + 13], z + a[o + 10] * h]); } } near.sort((p, q) => p[0] - q[0]); Lp.forEach((v, i) => { const q = near[i]; if (q) v.set(q[1], q[2], q[3], smooth(90, 55, Math.sqrt(q[0]))); else v.w = 0; }); }
     return aiU.uSun.value.z > 0 && s.y < .95 || aiU.uLm.value > .01 || U.uHead.value > .01;
   }
   const _air = new THREE.Vector3(), _vp = new THREE.Matrix4(), KEY = { Morning: [-2.3, .8, 1.2], Noon: [-1.85, .84, 1.3], Evening: [-2.36, .82, 1.3], Night: [-4.6, .85, 1.25] };
