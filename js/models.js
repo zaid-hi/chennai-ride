@@ -23,7 +23,7 @@ function vehMat(k) {
     frag: `vec3 a=texture2D(tA,vU).rgb,b=texture2D(tB,vU).rgb;
     #ifdef USE_COLOR
     /* city buses: the shell is repainted, all red with a cream line, or cream with maroon below and along the band */
-    if(uBs>.5&&uBs<1.5){float mb=max(a.r,max(a.g,a.b)),sh=max(max(smoothstep(1.02,1.06,abs(vLP.x)),smoothstep(5.2,5.35,abs(vLP.z))),smoothstep(2.5,2.55,vLP.y))*smoothstep(.12,.3,mb)*step(a.b,a.r+.12)*smoothstep(.42,.55,vLP.y),yl=smoothstep(.12,.3,a.r-a.b)*smoothstep(.1,.25,a.g-a.b),rd=smoothstep(.15,.35,a.r-a.g)*(1.-yl),cr=step(.3,vColor.g);vec3 mr=vec3(.115,.012,.014);
+    if(uBs>.5&&uBs<1.5){float mb=max(a.r,max(a.g,a.b)),sh=max(max(smoothstep(1.02,1.06,abs(vLP.x)),smoothstep(5.2,5.35,abs(vLP.z))),smoothstep(2.5,2.55,vLP.y))*smoothstep(.12,.3,mb)*step(a.b,a.r+.12)*max(smoothstep(.42,.55,vLP.y),step(.62,min(abs(vLP.z-3.),abs(vLP.z+2.2)))),yl=smoothstep(.12,.3,a.r-a.b)*smoothstep(.1,.25,a.g-a.b),rd=smoothstep(.15,.35,a.r-a.g)*(1.-yl),cr=step(.3,vColor.g);vec3 mr=vec3(.115,.012,.014);
       vec3 q=mix(vColor*(1.-.2*rd),mix(vec3(.62,.54,.36),mr,cr),yl);q=mix(q,mr,cr*max(rd,step(vLP.y,.78)));a=mix(a,q*mix(.75,1.,smoothstep(.2,.9,mb)),sh);}
     if(uBs>.5&&uBs<1.5&&vLP.y<1.12)a=mix(a,vec3(dot(a,vec3(.35,.45,.2)))*vec3(.8,.79,.76),smoothstep(.0,.08,a.b-a.r));
     float l=dot(a,vec3(.3,.6,.1));a=mix(a,min(vColor*l*uGn,1.),smoothstep(.3,.7,b.r)*smoothstep(.62,.46,b.g));
