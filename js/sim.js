@@ -6,7 +6,7 @@ const Glow = {
   },
   add(x, y, z, s, r, g, b) { if (this.c >= this.n) return; const a = this.m.instanceMatrix.array, o = this.c * 16; a[o] = s; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1; const q = this.m.instanceColor.array; q[this.c * 3] = r; q[this.c * 3 + 1] = g; q[this.c * 3 + 2] = b; this.c++; },
   /* where the lamps sit on each kind: front [out from the middle, height, forward], back [out, height, backward] */
-  AT: { moto: [0, .93, .62, 0, .87, .86], scooter: [0, 1.04, .5, 0, .8, .86], moped: [0, 1, .48, 0, .73, .84], auto: [.24, .81, 1.3, .54, .82, 1.33], hatch: [.62, .67, 1.84, .56, .8, 1.86], compact: [.6, .62, 1.84, .62, 1.02, 1.8], sedan: [.65, .66, 2.08, .62, .8, 2.12], van: [.49, .94, 1.66, .58, .95, 1.68], amby: [.73, .86, 2.05, .72, .89, 2.12], bus: [.74, 1.14, 5.6, 1.05, 1.12, 5.62], lorry: [.95, 1.08, 4.48, 1, 1.02, 4.5], truck: [.96, .78, 3.02, 1, .66, 3.05] },
+  AT: { moto: [0, .93, .62, 0, .87, .86], scooter: [0, 1.04, .5, 0, .8, .86], moped: [0, 1, .48, 0, .73, .84], auto: [.24, .81, 1.3, .54, .82, 1.33], hatch: [.62, .67, 1.84, .56, .8, 1.86], compact: [.6, .62, 1.84, .62, 1.02, 1.8], sedan: [.65, .66, 2.08, .62, .8, 2.12], van: [.49, .94, 1.66, .58, .95, 1.68], amby: [.73, .86, 2.05, .72, .89, 2.12], bus: [.74, .88, 5.55, 1.05, 1.12, 5.62], lorry: [.95, 1.08, 4.48, 1, 1.02, 4.5], truck: [.96, .78, 3.02, .92, .66, 2.98] },
   /* at dusk or in rain some have switched on, small and weak; by night everyone, wider and brighter */
   car(v, t) {
     const nt = U.uNight.value, on = nt > .03 && v.sd < .3 + smooth(.3, .7, nt) * .8 ? smooth(.03, .2, nt) : 0; if (!on && v.br < .5) return; const A = this.AT[t.k], rx = v.fz, rz = -v.fx, to = (cam.position.x - v.x) * v.fx + (cam.position.z - v.z) * v.fz > 0, i = to ? 0 : 3, w = A[i], L = to ? A[2] : -A[5], h = v.y + A[i + 1]; if (to && !on) return;
@@ -74,8 +74,8 @@ const People = {
   begin() { for (const m of this.all) m.count = 0; }, end() { for (const m of this.all) if (m.count) m.instanceMatrix.needsUpdate = m.aP.needsUpdate = m.aF.needsUpdate = true; }, pick(m, d) { const k = Q.post ? .65 : .4; return d > 30 * k || m.lo.count >= m.lo.cap ? m.far : d > 10 * k || m.count >= m.cap ? m.lo : m; },
   /* a fifth of the people stand: waiting, on the phone, or two of them talking */
   mood(p) {
-    p.st = 0; p.tw = rnd(-.7, .7); p.so = (p.d > 0 ? 0 : .34) + p.who % 3 * .07; const k = Math.random(), q = walkers[walkers.indexOf(p) + 1]; if (p.e && (p.e.bw || p.e.c > 5) || k > .24) return;
-    const st = k < .09 ? 'talk' : k < .16 ? 'wait' : k < .2 ? 'phone' : 'idle', two = st === 'talk'; if (two && (!q || q.tie || q.on && Math.hypot(q.x - P.x, q.z - P.z) < 120)) return;
+    p.st = 0; p.tw = rnd(-.7, .7); p.so = (p.d > 0 ? 0 : .34) + p.who % 3 * .07; const k = Math.random(), q = walkers[walkers.indexOf(p) + 1]; if (p.e && (p.e.bw || p.e.c > 5) || k > .36) return;
+    const st = k < .16 ? 'talk' : k < .25 ? 'wait' : k < .31 ? 'phone' : 'idle', two = st === 'talk'; if (two && (!q || q.tie || q.on && Math.hypot(q.x - P.x, q.z - P.z) < 120)) return;
     /* only where there is room: no wall, trunk or parked bike, nobody else standing */
     const free = (x, z) => !hitWalls({ x, z }, .42) && !walkers.some(w => w !== p && w.on && w.st && Math.abs(w.x - x) < 1.5 && Math.abs(w.z - z) < 1.5);
     if (!p.e) { if (!free(p.x, p.z) || two && !free(p.x + Math.sin(p.yaw) * .92, p.z + Math.cos(p.yaw) * .92)) return; }
@@ -111,7 +111,7 @@ async function loadLater() {
   await Promise.all([(async () => { for (const k of LATER) { try { await loadVeh(k); } catch (e) { continue; } const s = VEH[k].mat.sheets; await send([s.a.value, s.b.value]); addVeh(k); await new Promise(r => setTimeout(r, 60)); } })(), (async () => { for (const n of new Set(WHO)) if (!PEOPLE.fig[n]) { try { await PEOPLE.one(n); } catch (e) { continue; } const f = PEOPLE.fig[n]; await send([f.t, f.nt, f.b]); People.add(n); await new Promise(r => setTimeout(r, 60)); } })()]);
 }
 async function loadLife() { await Promise.all([loadTrees(), loadPeople()]); }
-function startLife() { for (const k in VEH) if (VEH[k].g) addVeh(k); Glow.make(); Dust.make(); People.make(); startTrees(); }
+function startLife() { paintArt(); for (const k in VEH) if (VEH[k].g) addVeh(k); Glow.make(); Dust.make(); People.make(); startTrees(); }
 /* one kind of vehicle: those that drive, and those that stand at the kerb */
 function addVeh(kind) {
   const t = KIND[kind]; if (t) { t.m = [vehSet(kind, t.n), vehSet(kind, t.n, true, 1), vehSet(kind, t.n, true, 2)]; scene.add(...t.m); } Scatter.dirty = true;
@@ -413,13 +413,14 @@ const walkFree = (x, z, br, p) => br || !(p ? solidBy(p, x, z, .32) : solidAt(x,
 function inWay(p, x, z, g) { if ((x - me.x) ** 2 + (z - me.z) ** 2 < 25 && Math.abs(p.y - me.y) < 1.8 && pen(x, z, 0, 1, g, g, me) > 0) return me; for (const c of p.nc) if (c.on && Math.abs(c.x - x) < c.hl + 1.2 && Math.abs(c.z - z) < c.hl + 1.2 && pen(x, z, 0, 1, g, g, c) > 0) return c; return null; }
 function stepWalker(p, dt, P, t) {
   const px = p.x, pz = p.z, dP = Math.hypot(px - P.x, pz - P.z), br = p.e && p.e.bw; let go = 1; p.ask -= dt;
-  if (p.ask <= 0) { p.ask = .3; p.nc = p.nc || []; p.nc.length = 0; if (Math.abs(p.sx - px) + Math.abs(p.sz - pz) > 4 || !(p.sk > t)) { p.sk = t + 9 + Math.random() * 3; solidsBy(p); } if (dP < 130) for (const c of cars) if (c.on && Math.abs(c.x - px) < 12 && Math.abs(c.z - pz) < 12 && Math.abs(c.y - p.y) < 1.6) p.nc.push(c); }
+  if (p.ask <= 0) { p.ask = .3; p.nc = p.nc || []; p.nc.length = 0; if (Math.abs(p.sx - px) + Math.abs(p.sz - pz) > 4 || !(p.sk > t)) { p.sk = t + 9 + Math.random() * 3; solidsBy(p); } if (dP < 130) p.back = 0; if (dP < 60 && !p.st) for (const w of walkers) if (w !== p && w.on && w.e === p.e && w.d === p.d && !w.st) { const ax = w.x - px, az = w.z - pz; if (ax * ax + az * az < .72 && (w.who > p.who)) { p.back = 1; break; } } if (dP < 130) for (const c of cars) if (c.on && Math.abs(c.x - px) < 12 && Math.abs(c.z - pz) < 12 && Math.abs(c.y - p.y) < 1.6) p.nc.push(c); }
   /* a vehicle bearing down: hop aside, away from its line */
   let hx = 0, hz = 0; const flee = (q, sp, reach) => { const dx = px - q.x, dz = pz - q.z, s = sp < 0 ? -1 : 1, f = (dx * q.fx + dz * q.fz) * s, l = dx * q.fz - dz * q.fx; if (f > -q.hl && f < q.hl + reach && Math.abs(l) < q.hw + .55) { const k = l < 0 ? -1 : 1; hx += q.fz * k; hz -= q.fx * k; } };
   if (dP < 24 && Math.abs(p.y - P.y) < 1.8 && Math.abs(P.sp) > .3) flee(me, P.sp, .6 + Math.abs(P.sp) * 1.1); for (const c of p.nc) if (c.sp > .5) flee(c, c.sp, .3 + c.sp * .5);
   if (p.flee > 0) { p.flee -= dt; if (p.e && !p.tn) { p.d *= -1; p.tn = 3; } } if (p.tn > 0) p.tn -= dt; else p.tn = 0;
   if (hx || hz) { const l = Math.hypot(hx, hz) || 1, v = dt * 3.4; let x = px + hx / l * v, z = pz + hz / l * v; if (!walkFree(x + hx / l * .3, z + hz / l * .3, br, p) || br) { x = px; z = pz; } p.ox = (p.ox || 0) + x - px; p.oz = (p.oz || 0) + z - pz; go = .25; }
   else if (p.ox || p.oz) { const k = Math.hypot(p.ox, p.oz), q = Math.max(0, 1 - dt * .9 / Math.max(k, .01)); if (dP > 3.2 && !p.held) { p.ox *= q; p.oz *= q; if (k < .04) p.ox = p.oz = 0; } }
+  if (p.back) go *= .45; /* two in the same spot: one falls behind */
   if (p.st) { if (hx || hz || p.flee > 0 || inWay(p, px, pz, .3)) { p.st = 0; p.lk = 0; } else go = 0; }
   let x, z;
   if (p.e) {
@@ -443,7 +444,7 @@ function stepWalker(p, dt, P, t) {
   if (p.st) p.ny = p.st === 'talk' || !p.e ? p.ny : Math.atan2(_g.dz * p.side, -_g.dx * p.side) + p.tw; let dy = p.ny - p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.yaw += dy * Math.min(1, dt * 7);
 }
 function placeWalker(p, P) {
-  const a = rnd(6.283), r = rnd(p.init ? 60 : 8, 125), x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, fresh = !p.init; p.init = 1; p.ox = p.oz = p.bad = p.wt = p.lost = p.tn = p.flee = p.lk = p.ask = 0; p.nc = []; p.dod = 0; p.ck = 0;
+  const a = rnd(6.283), r = p.init ? rnd(60, 125) : 8 + 117 * Math.random() ** 1.25, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, fresh = !p.init; p.init = 1; p.ox = p.oz = p.bad = p.wt = p.lost = p.tn = p.flee = p.lk = p.ask = 0; p.nc = []; p.dod = 0; p.ck = 0;
   if (Math.random() < .5 && areaAt(x, z) === 2) { if (solidAt(x, z, .5)) return; p.e = null; p.x = x; p.z = z; p.yaw = rnd(6.28); }
   else {
     const R = nearRoad(x, z, 0, 5, 0); if (!R || R.e.out || !(R.e.bw && R.e.bn !== 'Broken Bridge' || !elevated(R.e) && !R.e.br) || R.e.len <= 12 || R.e.bw && (Math.random() > .3 || walkers.reduce((n, w) => n + (w.on && w.e && w.e.bw ? 1 : 0), 0) >= 12)) return;
@@ -452,7 +453,7 @@ function placeWalker(p, P) {
   }
   if (!fresh && inView(p.x, p.z) || inWay(p, p.x, p.z, .4) || cars.some(c => c.on && Math.abs(c.x - p.x) < 9 && Math.abs(c.z - p.z) < 9 && pen(p.x, p.z, 0, 1, .4, .4, c) > 0)) return; p.on = true; p.sk = 0;
 }
-for (let i = 0; i < 120; i++) walkers.push({ who: i, on: false, x: 0, z: 0, y: 0, sp: 0, ws: rnd(.95, 1.4), ph: Math.random(), hl: .26, hw: .26, fx: 0, fz: 1, nc: [], ask: 0, lk: 0 });
+for (let i = 0; i < 230; i++) walkers.push({ who: i, on: false, x: 0, z: 0, y: 0, sp: 0, ws: rnd(.95, 1.4), ph: Math.random(), hl: .26, hw: .26, fx: 0, fz: 1, nc: [], ask: 0, lk: 0 });
 const birdM = new THREE.InstancedMesh((() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .25, 0, 0, -.25, .6, .12, -.05, 0, 0, .25, -.6, .12, -.05, 0, 0, -.25], 3)); g.computeVertexNormals(); return g; })(), patch(new THREE.MeshBasicMaterial({ color: '#16161a', side: THREE.DoubleSide }), { key: 'bird', basic: true, frag: 'diffuseColor.rgb*=.5+uSky*2.;' }), 26); birdM.frustumCulled = false; scene.add(birdM);
 /* the other half of a talking pair stands with its friend, and becomes an ordinary walker when the talk ends */
 function stepTied(p, P, t) {
@@ -465,7 +466,7 @@ for (let i = 0; i < 26; i++) birds.push({ a: rnd(6.28), r: rnd(12, 60), h: rnd(1
 function stepLife(dt, P, t) {
   for (const p of walkers) {
     if (p.tie) { if (!stepTied(p, P, t)) continue; if (p.st) { if (!p.tie.sunk) People.show(p, t); continue; } }
-    const far = p.on ? Math.hypot(p.x - P.x, p.z - P.z) : 999; if (far > 135 || p.lost && !inView(p.x, p.z)) { p.on = false; p.st = 0; p.wn = 0; if (walkers.indexOf(p) >= walkers.length * Q.crowd) continue; const fresh = !p.init; placeWalker(p, P); if (!p.on) continue; People.mood(p); if (p.e && !p.e.bw) { const o = p.want + p.so, a = besideAt(p, p.s, p.side * o); if (p.st || walkFree(a.x, a.z, 0)) { p.want = p.o = p.to = o; p.x = a.x; p.z = a.z; } }
+    const far = p.on ? Math.hypot(p.x - P.x, p.z - P.z) : 999; if (far > 135 || p.lost && !inView(p.x, p.z)) { p.on = false; p.st = 0; p.wn = 0; if (walkers.indexOf(p) >= walkers.length * Q.folk) continue; const fresh = !p.init; placeWalker(p, P); if (!p.on) continue; People.mood(p); if (p.e && !p.e.bw) { const o = p.want + p.so, a = besideAt(p, p.s, p.side * o); if (p.st || walkFree(a.x, a.z, 0)) { p.want = p.o = p.to = o; p.x = a.x; p.z = a.z; } }
       if (!fresh && (inView(p.x, p.z) || p.st === 'talk' && inView(p.x + Math.sin(p.yaw) * .92, p.z + Math.cos(p.yaw) * .92))) { const q = walkers[walkers.indexOf(p) + 1]; if (q && q.tie === p) q.tie = null; p.on = false; p.st = 0; continue; } }
     stepWalker(p, dt, P, t);
     if (p.e && !(p.ck > t)) { p.ck = t + .4; p.sunk = !p.e.bw && decksAt(p.x, p.z).some(d => d.d < d.hw + .5 && d.h > .15 && d.h < 2.3); } if (p.e && p.sunk) continue; /* not inside a flyover ramp */
@@ -485,13 +486,33 @@ const Snd = {
     const c = this.c; this.m = c.createGain(); this.m.gain.value = this.on ? .5 : 0; this.m.connect(c.destination); const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .6 + (Math.random() * 2 - 1) * .4; d[i] = l; } this.nb = b;
     const noise = (f, q, type) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; const F = c.createBiquadFilter(); F.type = type || 'lowpass'; F.frequency.value = f; F.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(F); F.connect(g); g.connect(this.m); s.start(); return { g, F }; };
     this.wind = noise(700, .5); this.rain = noise(5200, .3, 'highpass'); this.sea = noise(480, .4); this.city = noise(210, .8); this.skid = noise(1500, 5, 'bandpass');
-    this.o1 = c.createOscillator(); this.o1.type = 'sawtooth'; this.o2 = c.createOscillator(); this.o2.type = 'square'; this.ef = c.createBiquadFilter(); this.ef.type = 'lowpass'; this.eg = c.createGain(); this.eg.gain.value = 0; this.lf = c.createOscillator(); this.lg = c.createGain(); this.th = c.createGain(); this.lf.type = 'sawtooth'; this.lf.connect(this.lg); this.lg.connect(this.th.gain); this.o1.connect(this.ef); this.o2.connect(this.ef); this.ef.connect(this.th); this.th.connect(this.eg); this.eg.connect(this.m); this.o1.start(); this.o2.start(); this.lf.start();
+    /* the engine: recordings made here of single bangs down an exhaust pipe, at three speeds, blended by the revs */
+    this.ef = c.createBiquadFilter(); this.ef.type = 'lowpass'; this.ef.Q.value = .4; this.eg = c.createGain(); this.eg.gain.value = 0; this.ef.connect(this.eg); this.eg.connect(this.m); this.tyre = noise(420, .7, 'bandpass'); this.en = {};
+    /* the three nearest vehicles are heard passing */
+    this.near = [0, 1, 2].map(() => { const g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : null, F = c.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = 1500; g.gain.value = 0; F.connect(g); if (p) { g.connect(p); p.connect(this.m); } else g.connect(this.m); return { g, p, F, car: null, src: null, a: 0 }; }); for (const k in this.ENG) this.loops(k);
   },
+  /* pipe: the notes the pipe rings at [Hz, how fast it dies, how loud]. fire: bangs a second on each of the three loops */
+  ENG: { bike: { pipe: [[84, 26, 1], [163, 34, .75], [292, 52, .5], [640, 105, .24], [1250, 190, .12]], fire: [13, 27, 54], air: .34, tick: .10 }, auto: { pipe: [[132, 34, .9], [308, 48, .8], [705, 90, .55], [1480, 150, .3]], fire: [16, 33, 62], air: .42, tick: .16 }, car: { pipe: [[88, 14, 1], [176, 22, .5], [330, 40, .22], [760, 110, .08]], fire: [28, 58, 110], air: .16, tick: .03 }, bus: { pipe: [[62, 13, 1], [118, 19, .8], [240, 32, .4], [820, 95, .2]], fire: [24, 42, 70], air: .3, tick: .22 } },
+  loops(k) {
+    this.lb = this.lb || {}; if (this.lb[k]) return this.lb[k]; const E = this.ENG[k], c = this.c, R = 24000; let sd = 7; const rn = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    /* one bang worked out in four versions, then laid down again and again with small differences */
+    const M = Math.round(R * .16), W = [0, 1, 2, 3].map(() => { const w = new Float32Array(M); let lp = 0; for (let q = 0; q < M; q++) { const t = q / R; let v = 0; for (const [h, z, a] of E.pipe) v += a * Math.exp(-t * z) * Math.sin(6.28318 * h * t); lp += (rn() * 2 - 1 - lp) * .45; w[q] = (v + lp * E.air * (Math.exp(-t * 70) * 1.6 + Math.exp(-t * 16) * .25)) * (1 - Math.exp(-t * 900)); } return w; });
+    return this.lb[k] = E.fire.map(f => { const n = Math.max(12, Math.round(f * .8)), N = Math.round(n / f * R), b = c.createBuffer(1, N, R), d = b.getChannelData(0); for (let i = 0; i < n; i++) { const t0 = Math.round((i + (rn() - .5) * .05) / f * R), amp = .84 + rn() * .32, w = W[rn() * 4 | 0]; for (let q = 0; q < M; q++) d[(t0 + q + N) % N] += w[q] * amp; const t1 = t0 + Math.round(R / f * .5); for (let q = 0; q < 160; q++) d[(t1 + q + N) % N] += (rn() * 2 - 1) * E.tick * Math.exp(-q / 34); }
+      let e = 0, m = 0; for (let i = 0; i < N; i++) m += d[i] / N; for (let i = 0; i < N; i++) { d[i] -= m; e += d[i] * d[i] / N; } const k1 = .2 / Math.sqrt(e); for (let i = 0; i < N; i++) d[i] = Math.tanh(d[i] * k1 * 1.3) / 1.3; return { b, f }; });
+  },
+  voice(k) { if (!this.en[k]) this.en[k] = this.loops(k).map(({ b, f }) => { const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.ef); s.start(0, Math.random() * b.duration); return { s, g, f }; }); return this.en[k]; },
   set(p, v, t = .08) { if (p) p.setTargetAtTime(v, this.c.currentTime, t); },
   tick(P, thr, sea) {
-    if (!this.c) return; const K = P.kind, G = K === 'bike' ? [0, 6, 11, 17, 24, 40] : K === 'auto' ? [0, 4, 9, 20] : [0, 7, 14, 22, 31, 60], v = Math.abs(P.sp); let g = 0; while (g < G.length - 2 && v > G[g + 1]) g++; const r = clamp((v - G[g]) / (G[g + 1] - G[g]), 0, 1) * .65 + (g ? .35 : 0), f = K === 'bike' ? 38 + r * 62 : K === 'auto' ? 60 + r * 95 : 48 + r * 80;
-    this.set(this.o1.frequency, f); this.set(this.o2.frequency, f * .5); this.set(this.lf.frequency, K === 'car' ? f * .5 : f * .25); this.lg.gain.value = K === 'bike' ? .55 : K === 'auto' ? .42 : .12; this.th.gain.value = .6; this.set(this.ef.frequency, 220 + r * 700 + thr * 500); this.set(this.eg.gain, P.live ? .1 + thr * .1 + r * .05 : 0);
-    this.set(this.wind.g.gain, Math.min(.35, v * v * .0005)); this.set(this.rain.g.gain, rainAmt * .22, .4); this.set(this.sea.g.gain, sea * (.5 + .3 * Math.sin(U.uT.value * .7)), .3); this.set(this.city.g.gain, .35, .5); this.set(this.skid.g.gain, P.slide > .25 && v > 5 ? Math.min(.25, P.slide * .3) : 0, .04);
+    if (!this.c) return; const K = P.kind, G = K === 'bike' ? [0, 6, 11, 17, 24, 40] : K === 'auto' ? [0, 4, 9, 20] : [0, 7, 14, 22, 31, 60], v = Math.abs(P.sp); let g = 0; while (g < G.length - 2 && v > G[g + 1]) g++; const r = clamp((v - G[g]) / (G[g + 1] - G[g]), 0, 1) * .65 + (g ? .35 : 0), f = K === 'bike' ? (v < 1.2 && !thr ? 12.5 : 17 + r * 45) : K === 'auto' ? (v < 1.2 && !thr ? 15 : 22 + r * 46) : v < 1.2 && !thr ? 26 : 34 + r * 90;
+    /* a gear change: the pull goes for a moment */
+    if (g !== this.g0) { if (this.g0 !== undefined && v > 2) this.cut = .16; this.g0 = g; } const now = this.c.currentTime, dt = Math.min(.1, now - (this.t0 || now)); this.t0 = now; this.cut = Math.max(0, (this.cut || 0) - dt); const pull = this.cut ? .25 : thr, k0 = K === 'car' ? 'car' : K;
+    this.rv = lerp(this.rv || f, f + (v < 1.2 ? thr * 14 : 0), 1 - Math.exp(-dt * 9)); for (const k in this.en) if (k !== k0) for (const e of this.en[k]) this.set(e.g.gain, 0); const E = this.voice(k0), L = Math.log(this.rv), w = E.map((e, i) => { const x = Math.log(e.f), lo = i ? Math.log(E[i - 1].f) : -9, hi = i < 2 ? Math.log(E[i + 1].f) : 99; return L < x ? smooth(lo, x, L) : 1 - smooth(x, hi, L); }); E.forEach((e, i) => { this.set(e.s.playbackRate, this.rv / e.f, .03); this.set(e.g.gain, w[i], .04); });
+    this.set(this.ef.frequency, 420 + r * 900 + pull * 2300, .06); this.set(this.eg.gain, P.live ? (K === 'car' ? .3 : .52) * (.55 + pull * .55 + r * .15) : 0, .06); this.set(this.tyre.g.gain, Math.min(.16, v * .008)); this.pass(P, dt);
+    this.set(this.wind.g.gain, Math.min(.42, v * v * .0009)); this.set(this.rain.g.gain, rainAmt * .22, .4); this.set(this.sea.g.gain, sea * (.5 + .3 * Math.sin(U.uT.value * .7)), .3); this.set(this.city.g.gain, .35, .5); this.set(this.skid.g.gain, P.slide > .25 && v > 5 ? Math.min(.25, P.slide * .3) : 0, .04);
+  },
+  pass(P, dt) {
+    if ((this.nt = (this.nt || 0) - dt) < 0) { this.nt = .25; const L = cars.filter(c => c.on && Math.abs(c.sp) > .6).map(c => [Math.hypot(c.x - P.x, c.z - P.z), c]).filter(q => q[0] < 34).sort((a, b) => a[0] - b[0]).slice(0, 3).map(q => q[1]); for (const n of this.near) if (n.car && !L.includes(n.car)) n.out = 1; for (const c of L) if (!this.near.some(n => n.car === c)) { const n = this.near.find(n => !n.car || n.out && n.a < .02); if (!n) continue; if (n.src) n.src.stop(); const k = c.t.k === 'auto' ? 'auto' : c.t.two ? 'bike' : /bus|lorry|truck/.test(c.t.k) ? 'bus' : 'car', q = this.loops(k)[1], s = this.c.createBufferSource(); s.buffer = q.b; s.loop = true; s.connect(n.F); s.start(0, Math.random() * q.b.duration); n.src = s; n.car = c; n.k = k; n.out = 0; n.a = 0; n.d = 0; } }
+    for (const n of this.near) if (n.car) { const c = n.car, dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz) || 1, dv = n.d ? clamp((d - n.d) / Math.max(dt, .008), -30, 30) : 0; n.d = d; n.dv = lerp(n.dv || 0, dv, .2); if (!c.on || d > 40) n.out = 1; n.a = lerp(n.a, n.out ? 0 : 1, 1 - Math.exp(-dt * 7)); this.set(n.g.gain, (P.live ? 1 : 0) * n.a * ({ bus: .55, auto: .42, bike: .3, car: .16 })[n.k] * smooth(36, 14, d) / (1 + d * d / 40), .05); const sx = -(dx * P.fz - dz * P.fx) / d; if (n.p) this.set(n.p.pan, clamp(sx, -1, 1) * .75 * smooth(.5, 4, d)); this.set(n.src.playbackRate, (.72 + Math.min(1, Math.abs(c.sp) / 14) * .75) * (1 - n.dv / 340), .06); if (n.out && n.a < .01) { n.src.stop(); n.src = null; n.car = null; } }
   },
   tone(fs, d, vol, type = 'square', t0 = 0) { if (!this.c || vol < .004) return; const c = this.c, t = c.currentTime + t0, g = c.createGain(), F = c.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = 2600; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + d - .03); g.gain.linearRampToValueAtTime(0, t + d); for (const f of fs) { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.connect(F); o.start(t); o.stop(t + d); } F.connect(g); g.connect(this.m); },
   horn(k, vol = .16) { if (k === 'auto') { this.tone([390, 398], .13, vol, 'sawtooth'); this.tone([390, 398], .2, vol, 'sawtooth', .18); } else if (k === 'bus') this.tone([233, 277, 349], .5, vol, 'sawtooth'); else if (k === 'car') this.tone([415, 523], .28, vol); else this.tone([620, 780], .16, vol); },

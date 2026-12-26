@@ -11,9 +11,9 @@ const store = { get(k, d) { try { const v = localStorage.getItem('chennai-' + k)
 /* ---------- quality ---------- */
 const PHONE = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
 const TIERS = {
-  Low: { dpr: 1, post: false, msaa: 0, ao: 0, sh: 0, shadow: 1024, far: false, refl: 0, view: 430, trees: 45, crowd: .6 },
-  Medium: { dpr: .9, post: true, msaa: 0, ao: [1, 4], cs: 6, ssr: 0, blur: 0, sh: 1, shadow: 2048, far: true, refl: .34, reflSkip: true, reflFar: 170, view: 620, trees: 75, crowd: .9 },
-  High: { dpr: 1.25, post: true, msaa: 0, ao: [1, 5], cs: 7, ssr: 1, blur: 1, sh: 2, shadow: 2048, far: true, refl: .34, reflSkip: true, wetEach: true, reflFar: 200, view: 850, trees: 110, crowd: 1 }
+  Low: { dpr: 1, post: false, msaa: 0, ao: 0, sh: 0, shadow: 1024, far: false, refl: 0, view: 430, trees: 45, crowd: .6, folk: .42 },
+  Medium: { dpr: .9, post: true, msaa: 0, ao: [1, 4], cs: 6, ssr: 0, blur: 0, sh: 1, shadow: 2048, far: true, refl: .34, reflSkip: true, reflFar: 170, view: 620, trees: 75, crowd: .9, folk: .85 },
+  High: { dpr: 1.25, post: true, msaa: 0, ao: [1, 5], cs: 7, ssr: 1, blur: 1, sh: 2, shadow: 2048, far: true, refl: .34, reflSkip: true, wetEach: true, reflFar: 200, view: 850, trees: 110, crowd: 1, folk: 1 }
 };
 let quality = store.get('quality', 'Auto'), tier = PHONE ? 'Low' : 'Medium';
 if (TIERS[quality]) tier = quality;
@@ -237,7 +237,7 @@ const skyU = { uPost: U.uPost, a: { value: null }, b: { value: null }, oa: { val
 const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);}',
   fragmentShader: `uniform sampler2D a,b;uniform float uPost,oa,ob,k,da,db,uNight,uWet;uniform vec4 uFog;uniform vec3 uFogC,uFogS,uSunD,sunC;varying vec3 d;${AIRC}${HASH}
   vec3 S(sampler2D t,float o,vec3 v){float u=atan(v.z,v.x)/6.28318531+.5+o;vec2 p=vec2(u,(.5-asin(clamp(max(v.y,.004),-1.,1.))/3.14159265)/.53);vec3 e=pow(textureLod(t,p,0.).rgb,vec3(2.2));return e/max(1.-e,.04);}
-  void main(){vec3 v=normalize(d);vec3 c=mix(S(a,oa,v)*da,S(b,ob,v)*db,k);{float q=dot(c,vec3(.3,.6,.1)),w=smoothstep(.02,.32,(c.b-c.r)/max(c.b,.01));c=mix(c*1.06,vec3(q)*vec3(.42,.9,1.7),w*.75*(1.-uNight)*(1.-uWet)*(1.-uFog.w*.35));c=mix(c,vec3(q)*vec3(.62,1.02,1.5)*1.1,uFog.w*.5);c=mix(c,vec3(q)*vec3(1.,1.,.99),uWet*.8);}float s=max(dot(v,uSunD),0.);
+  void main(){vec3 v=normalize(d);vec3 c=mix(S(a,oa,v)*da,S(b,ob,v)*db,k);{float q=dot(c,vec3(.3,.6,.1)),w=smoothstep(.02,.32,(c.b-c.r)/max(c.b,.01));c=mix(c*1.06,vec3(q)*vec3(.42,.9,1.7),w*mix(.42,.75,smoothstep(.2,.4,uSunD.y))*(1.-uNight)*(1.-uWet)*(1.-uFog.w*.35));c=mix(c,vec3(q)*vec3(.62,1.02,1.5)*1.1,uFog.w*.5);c=mix(c,vec3(q)*vec3(1.,1.,.99),uWet*.8);}float s=max(dot(v,uSunD),0.);
   float up=max(v.y,0.);c=mix(c,airC(v),max(exp(-up*26.)*.95,exp(-up*mix(6.5,7.,uFog.w))*mix(.5,.85,uFog.w)*(1.-uNight)));c+=sunC*(pow(s,6000.)*60.+pow(s,350.)*1.1+pow(s,40.)*.05);
   if(uNight>.5&&v.y>.05){vec2 q=floor(v.xz/(v.y+.3)*210.);c+=step(.9992,h1(q))*.03*h1(q+3.)*smoothstep(.25,.7,v.y);}if(uNight>.5)c+=vec3(.022,.014,.008)*uNight*exp(-up*6.);
   gl_FragColor=vec4(c,1.+uPost*4000.);
@@ -245,11 +245,11 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 20), new THREE.Sha
   #include <colorspace_fragment>
   }` })); sky.renderOrder = -100; sky.frustumCulled = false; scene.add(sky);
 /* sun and si: colour and strength of the disk measured in each sky picture (Noon 4.5 against 1.45 from the whole sky). env 1 is the sky as it was photographed.
-   Evening is measured at 6 degrees; our sun stands at 15, so it is less red and a little stronger */
+   Evening is measured at 6 degrees; our sun stands at 11. More sky light and less gain than measured, so lit walls stay orange and shade stays blue */
 const TIMES = {
-  Morning: { sun: [1, .64, .31], si: 7.2, el: 20, az: 95, n: 0, env: .8, ex: 1.05, hu: .5, fog: [.38, .41, .47], fs: [1.6, .92, .42], fd: .0013, fh: .02 },
-  Noon: { sun: [1, .92, .78], si: 10, el: 50, az: 150, n: 0, env: .76, ex: .72, hu: .6, fog: [.72, .82, .92], fs: [1.15, 1.12, 1.02], fd: .0013, fh: .012, mk: .4, wet: { si: 10.4, env: .8, ex: .82, fog: [1.26, 1.24, 1.16], fs: [1.8, 1.7, 1.5], fd: .0023, mk: 1 } },
-  Evening: { sun: [1, .54, .22], si: 6.2, el: 15, az: 262, n: .25, env: .5, ex: 1.4, hu: .7, fog: [.33, .29, .33], fs: [1.9, .95, .36], fd: .0013, fh: .02, wet: { ex: 1.8 } },
+  Morning: { sun: [1, .62, .32], si: 7.2, el: 17, az: 95, n: 0, env: 1.75, ex: .95, hu: .5, fog: [.57, .56, .59], fs: [2.2, 1.35, .72], fd: .0013, fh: .02 },
+  Noon: { sun: [1, .92, .78], si: 10, el: 50, az: 150, n: 0, env: .94, ex: .72, hu: .6, fog: [.72, .82, .92], fs: [1.15, 1.12, 1.02], fd: .0013, fh: .012, mk: .4, wet: { si: 10.4, env: .8, ex: .82, fog: [1.26, 1.24, 1.16], fs: [1.8, 1.7, 1.5], fd: .0023, mk: 1 } },
+  Evening: { sun: [1, .43, .14], si: 7.2, el: 11, az: 262, n: .25, env: .95, ex: 1, hu: .7, fog: [.42, .31, .33], fs: [2.4, 1, .34], fd: .0013, fh: .02, wet: { ex: 1.8 } },
   Night: { sun: '#9fb4e8', si: .07, el: 55, az: 120, n: 1, env: .2, ex: 1.7, fog: [.05, .04, .036], fs: [.035, .03, .03], fd: .0016, fh: .012 }
 };
 const uHu = { value: 0 }, NOW = {}; let timeName = 'Evening', rainOn = false, rainAmt = 0, skyNow = null, envI = 1;

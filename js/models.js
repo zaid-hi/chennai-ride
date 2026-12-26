@@ -2,30 +2,53 @@
 const VEH = {
   bike: { L: 2.0, W: .8 }, moto: { L: 2.0, W: .8 }, moped: { L: 1.88, W: .7 }, scooter: { L: 1.78, W: .7 }, auto: { L: 2.68, W: 1.35 }, hatch: { L: 3.85, W: 1.7 }, compact: { L: 3.75, W: 1.65 }, sedan: { L: 4.35, W: 1.72 }, van: { L: 3.35, W: 1.55 }, amby: { L: 4.32, W: 1.7 }, bus: { L: 11.2, W: 2.6 }, lorry: { L: 9, W: 2.6 }, truck: { L: 6.1, W: 2.2 }, cart: { L: 2.5, W: 2 }
 };
+/* route boards for the buses and hand painted lettering for the goods vans. The firms are made up */
+const artTex = { value: null };
+function paintArt() {
+  const c = document.createElement('canvas'), K = PHONE ? .5 : 1; c.width = c.height = 1024 * K; const x = c.getContext('2d'); x.scale(K, K); const F = '"Anek Tamil","Noto Sans Tamil",sans-serif', T = (s, X, Y, px, col, w, o) => { x.font = `800 ${px}px ${F}`; x.lineJoin = 'round'; if (o) { x.strokeStyle = o; x.lineWidth = px * .16; x.strokeText(s, X, Y, w); } x.fillStyle = col; x.fillText(s, X, Y, w); }; x.textAlign = 'center';
+  [['29C', 'பெசன்ட் நகர்'], ['21G', 'பிராட்வே'], ['5E', 'வடபழனி'], ['12B', 'மயிலாப்பூர்']].forEach(([n, t], i) => { const X = i % 2 * 512, Y = (i >> 1) * 96; x.fillStyle = '#0b0b0c'; x.fillRect(X, Y, 512, 96); T(n, X + 82, Y + 68, 66, '#ffb02a', 130); T(t, X + 326, Y + 66, 56, '#ffb02a', 330); });
+  x.fillStyle = 'rgba(6,6,7,.55)'; for (let q = 0; q < 1024; q += 6) x.fillRect(q, 0, 1.6, 192); for (let q = 0; q < 192; q += 6) x.fillRect(0, q, 1024, 1.6);
+  const V = [['ஸ்ரீ முருகன் டிரான்ஸ்போர்ட்', 'SRI MURUGAN TRANSPORT', '#1f4f9a', '#c0281e', '#e2a020'], ['அன்னை பார்சல் சர்வீஸ்', 'ANNAI PARCEL SERVICE', '#a51f26', '#1c5a3a', '#1c5a3a']];
+  V.forEach(([t, e, a, b, k], i) => { const X = i * 512; x.fillStyle = '#dedbd0'; x.fillRect(X, 256, 512, 198); x.fillStyle = a; x.fillRect(X, 416, 512, 38); x.fillStyle = k; x.fillRect(X, 404, 512, 7); T(t, X + 256, 322, 50, a, 460); T(e, X + 256, 368, 34, b, 450); T('CHENNAI - MADURAI - TRICHY - KOVAI', X + 256, 442, 20, '#f2ead4', 440);
+    const Y = 512; x.fillStyle = '#dedbd0'; x.fillRect(X, Y, 262, 198); x.fillStyle = a; x.fillRect(X, Y + 160, 262, 38); T('SOUND HORN', X + 131, Y + 44, 34, b, 220); T(i ? 'நன்றி மீண்டும் வருக' : 'கடவுள் துணை', X + 131, Y + 92, 27, a, 230); x.fillStyle = '#e8b822'; x.fillRect(X + 56, Y + 108, 150, 40); T(i ? 'TN 09 AB 4417' : 'TN 07 CK 2086', X + 131, Y + 137, 24, '#161616', 138); T('STOP', X + 131, Y + 188, 26, '#f2ead4', 100); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PHONE ? 2 : 8; artTex.value = t;
+}
 /* one material per vehicle: colour sheet, a mask sheet (paint, roughness, metal), wheels turned in the shader. aI: roll, steer, brake, seed */
 function vehMat(k) {
   const o = { a: { value: null }, b: { value: null } };
   const m = std({}, {
-    key: 'veh', nocol: true, uni: { tA: o.a, tB: o.b, uGn: { value: k === 'compact' ? 11 : 1.25 }, uBs: { value: k === 'bus' ? 1 : 0 } }, last: MATS.coat('vCt','.09','normal','.3'), vhead: `attribute vec4 aW,aI;varying vec2 vU;varying vec3 vLP;varying vec4 vI;
+    key: 'veh', nocol: true, uni: { tA: o.a, tB: o.b, uGn: { value: k === 'compact' ? 11 : 1.25 }, uBs: { value: k === 'bus' ? 1 : k === 'truck' ? 2 : 0 }, tArt: artTex }, last: MATS.coat('vCt','.09','normal','.3'), vhead: `attribute vec4 aW,aI;varying vec2 vU;varying vec3 vLP;varying vec4 vI;
     void turn(inout vec3 p,inout vec3 n){vec4 w=aW*8.;if(w.z>.5){float c=cos(aI.x),s=sin(aI.x);vec2 q=p.yz-w.yx;p.yz=vec2(q.x*c-q.y*s,q.x*s+q.y*c)+w.yx;n.yz=vec2(n.y*c-n.z*s,n.y*s+n.z*c);}if(w.w>.5){float c=cos(aI.y),s=sin(aI.y);p.z-=w.x;p.xz=vec2(p.x*c+p.z*s,p.z*c-p.x*s);p.z+=w.x;n.xz=vec2(n.x*c+n.z*s,n.z*c-n.x*s);}}`,
-    vnorm: '{vec3 tp=position;turn(tp,objectNormal);}', vert: '{vec3 tn=vec3(0.,1.,0.);turn(transformed,tn);vU=uv;vLP=transformed;vI=aI;}', fhead: 'uniform sampler2D tA,tB;uniform float uGn,uBs;varying vec2 vU;varying vec3 vLP;varying vec4 vI;float vCt=0.;',
+    vnorm: '{vec3 tp=position;turn(tp,objectNormal);}', vert: '{vec3 tn=vec3(0.,1.,0.);turn(transformed,tn);vU=uv;vLP=transformed;vI=aI;}', fhead: 'uniform sampler2D tA,tB,tArt;uniform float uGn,uBs;varying vec2 vU;varying vec3 vLP;varying vec4 vI;float vCt=0.;',
     frag: `vec3 a=texture2D(tA,vU).rgb,b=texture2D(tB,vU).rgb;
     #ifdef USE_COLOR
     /* city buses: the shell is repainted, all red with a cream line, or cream with maroon below and along the band */
-    if(uBs>.5){float mb=max(a.r,max(a.g,a.b)),sh=max(max(smoothstep(1.14,1.2,abs(vLP.x)),smoothstep(5.2,5.35,abs(vLP.z))),smoothstep(2.5,2.55,vLP.y))*smoothstep(.12,.3,mb)*step(a.b,a.r+.12)*smoothstep(.42,.55,vLP.y),yl=smoothstep(.12,.3,a.r-a.b)*smoothstep(.1,.25,a.g-a.b),rd=smoothstep(.15,.35,a.r-a.g)*(1.-yl),cr=step(.3,vColor.g);vec3 mr=vec3(.115,.012,.014);
+    if(uBs>.5&&uBs<1.5){float mb=max(a.r,max(a.g,a.b)),sh=max(max(smoothstep(1.02,1.06,abs(vLP.x)),smoothstep(5.2,5.35,abs(vLP.z))),smoothstep(2.5,2.55,vLP.y))*smoothstep(.12,.3,mb)*step(a.b,a.r+.12)*smoothstep(.42,.55,vLP.y),yl=smoothstep(.12,.3,a.r-a.b)*smoothstep(.1,.25,a.g-a.b),rd=smoothstep(.15,.35,a.r-a.g)*(1.-yl),cr=step(.3,vColor.g);vec3 mr=vec3(.115,.012,.014);
       vec3 q=mix(vColor*(1.-.2*rd),mix(vec3(.62,.54,.36),mr,cr),yl);q=mix(q,mr,cr*max(rd,step(vLP.y,.78)));a=mix(a,q*mix(.75,1.,smoothstep(.2,.9,mb)),sh);}
+    if(uBs>.5&&uBs<1.5&&vLP.y<1.12)a=mix(a,vec3(dot(a,vec3(.35,.45,.2)))*vec3(.8,.79,.76),smoothstep(.0,.08,a.b-a.r));
     float l=dot(a,vec3(.3,.6,.1));a=mix(a,min(vColor*l*uGn,1.),smoothstep(.3,.7,b.r)*smoothstep(.62,.46,b.g));
     #endif
+    if(uBs>.5){float n4=floor(vI.w*3.99);vec2 q;
+      if(uBs<1.5){q=vec2((vLP.x+.47)/.89,(vLP.y-2.465)/.19);if(vLP.z>5.3&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){a=texture2D(tArt,vec2((q.x+mod(n4,2.))*.5,1.-(floor(n4*.5)+1.-q.y)*.09375)).rgb;totalEmissiveRadiance+=a*a*mix(1.1,.5,uNight);}}
+      else{float i=mod(n4,2.);vec3 w=vec3(0.);float k=0.;q=vec2(vLP.x>0.?(1.16-vLP.z)/4.05:(vLP.z+2.89)/4.05,(vLP.y-.98)/1.57);
+        if(q.x>.01&&q.x<.99&&q.y>.02&&q.y<.98&&abs(vLP.x)>1.1){w=texture2D(tArt,vec2((q.x+i)*.5,1.-(256.+(1.-q.y)*198.)/1024.)).rgb;k=1.;}
+        else if(vLP.z<-2.95){q.x=(1.04-vLP.x)/2.08;if(q.x>0.&&q.x<1.&&q.y>.02&&q.y<.98){w=texture2D(tArt,vec2(i*.5+q.x*262./1024.,1.-(512.+(1.-q.y)*198.)/1024.)).rgb;k=1.;}}
+        float wr=ns(vLP.zy*vec2(3.,5.)+vI.w*50.)*.6+ns(vLP.xy*9.+vLP.z*7.)*.4;a=mix(a,a*w*1.35,k*smoothstep(.86,.62,wr));}}
     float du=smoothstep(.35,.8,ns(vLP.xz*2.1+vI.w*37.)*.6+ns(vLP.xy*5.+vI.w*11.)*.4);float mx=max(a.r,max(a.g,a.b)),up=smoothstep(.35,.95,wn.y),big=ns(vLP.xz*.9+vI.w*13.+vLP.y),pt=smoothstep(.3,.7,b.r)*smoothstep(.62,.46,b.g),gl=step(b.g,.17)*step(b.b,.3)*step(.015,b.g)*(1.-pt)*smoothstep(.3,.12,mx);
     /* lacquered panels: marked as paint, and less so any bright, smooth sheet that is not metal. No hard limits */
     vCt=max(pt,smoothstep(.04,.3,mx)*smoothstep(.6,.1,b.b)*smoothstep(.95,.55,b.g)*.55)*(1.-gl);
     a*=mix(1.,.94+.08*big,vCt);a=mix(a,a*.3+.003,gl);
-    du=du*.04+.34*smoothstep(.62,.08,vLP.y)*(.45+.55*du)+up*.05*big;
-    a=mix(a,vec3(.29,.245,.185),du*step(.03,b.g));vCt*=1.-du*.55;diffuseColor.rgb=a*(1.-uWet*.12);pR=clamp(mix(mix(b.g,.42,vCt),.9,du*.8),.05,1.);pM=b.b*(1.-du*.6)*(1.-vCt);pA=.6+.4*smoothstep(0.,.5,vLP.y);`
+    du=du*.04+.23*smoothstep(.62,.08,vLP.y)*(.45+.55*du)+up*.05*big;
+    a=mix(a,vec3(.235,.21,.175),du*step(.03,b.g));vCt*=1.-du*.55;diffuseColor.rgb=a*(1.-uWet*.12);pR=clamp(mix(mix(b.g,.42,vCt),.9,du*.8),.05,1.);pM=b.b*(1.-du*.6)*(1.-vCt);pA=.6+.4*smoothstep(0.,.5,vLP.y);`
   }); return Object.assign(m, { sheets: o });
 }
 for (const k in VEH) VEH[k].mat = vehMat(k);
-async function loadVeh(k) { const v = VEH[k], [g, a, b] = await Promise.all([loadMesh(`assets/v/${k}.bin`), img(`assets/v/${k}_c.webp`), img(`assets/v/${k}_m.webp`)]); v.g = g; v.mat.sheets.a.value = tex2(a, true); v.mat.sheets.b.value = tex2(b, false); for (const t of [v.mat.sheets.a.value, v.mat.sheets.b.value]) t.flipY = false; g.computeBoundingBox(); v.H = g.boundingBox.max.y; }
+/* the bus model was made facing the other way, with its doors on the right. Mirrored front to back it drives forwards with its doors on the kerb side. The front wheels steer */
+function turnBus(g) {
+  const { position: P, normal: N, aW: W } = g.attributes, w1 = Math.round(32767 / 8); for (let i = 0; i < P.count; i++) { P.array[i * 3 + 2] *= -1; N.array[i * N.itemSize + 2] = -Math.max(-127, N.array[i * N.itemSize + 2]); const o = i * 4; if (W.array[o + 2]) { W.array[o] *= -1; if (W.array[o] > 0) W.array[o + 3] = w1; } }
+  for (const x of [g.index.array, g.userData.raw.l1, g.userData.raw.l2]) for (let i = 0; i < x.length; i += 3) { const t = x[i + 1]; x[i + 1] = x[i + 2]; x[i + 2] = t; }
+}
+async function loadVeh(k) { const v = VEH[k], [g, a, b] = await Promise.all([loadMesh(`assets/v/${k}.bin`), img(`assets/v/${k}_c.webp`), img(`assets/v/${k}_m.webp`)]); if (k === 'bus') turnBus(g); v.g = g; v.mat.sheets.a.value = tex2(a, true); v.mat.sheets.b.value = tex2(b, false); for (const t of [v.mat.sheets.a.value, v.mat.sheets.b.value]) t.flipY = false; g.computeBoundingBox(); v.H = g.boundingBox.max.y; }
 /* a set of instances of a vehicle; own geometry object because each set has its own wheel state */
 const lodIx = (g, n) => { const u = g.userData; u.ix = u.ix || {}; return n ? u.ix[n] = u.ix[n] || new THREE.BufferAttribute(u.raw['l' + n], 1) : g.index; };
 function vehSet(k, n, shadow = true, lod = 0) { const v = VEH[k], g = new THREE.BufferGeometry(); g.setIndex(lodIx(v.g, lod)); for (const a in v.g.attributes) g.setAttribute(a, v.g.attributes[a]); const I = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); I.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aI', I); const m = new THREE.InstancedMesh(g, v.mat, n); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.count = 0; m.aI = I; return nearShade(m); }
