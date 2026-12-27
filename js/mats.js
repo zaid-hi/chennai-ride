@@ -29,8 +29,10 @@ vec3 mWall(vec3 c,vec2 u,float top,float sd,float age,inout float rg){
  if(rh<.16*age+.04){vec2 lo=vec2(.08+rh*2.,.1),hi=vec2(.55+rh*2.2,.62+rh*2.);rf+=(n-.5)*.03;float k=step(lo.x,rf.x)*step(rf.x,hi.x)*step(lo.y,rf.y)*step(rf.y,hi.y);c=mix(c,mix(mFade(c,.5)*1.16,vec3(.4,.38,.34),step(.11,rh)*.6),k*.7);}
  /* rain runs: from the parapet, and from under every sill */
  float s1=ns(vec2(u.x*4.3+sd*50.,u.y*.16)),s2=ns(vec2(u.x*1.15+sd*7.,u.y*.1+3.)),s3=uMQ>.5?ns(vec2(u.x*13.+sd*3.,u.y*.35)):s1;
- float run=smoothstep(.46,.68,s1*.55+s3*.25+s2*.3),fy=fract(u.y/3.2)*3.2;
- float w=run*1.05*exp(-max(top,0.)*.5);if(run>0.&&fy<.95&&u.y>=1.6)w+=run*.6*smoothstep(.95,.75,fy)*exp((fy-.9)*1.5)*smoothstep(.45,.7,ns(vec2(u.x*.8+sd*21.,floor(u.y/3.2)*3.7)));
+ float run=smoothstep(.5,.9,s1*.4+s3*.12+s2*.56),fy=fract(u.y/3.2)*3.2;
+ float w=run*.75*exp(-max(top,0.)*.55);
+ /* damp: a soft dark band below the roof edge and on the wall under the sunshades, in places */
+ w+=(.18+.5*smoothstep(.35,.75,b))*exp(-abs(top-.05)*1.7)+.4*smoothstep(.4,.75,ns(vec2(u.x*.55+sd*9.,floor(u.y/3.2)*5.1)))*smoothstep(2.05,2.4,fy)*smoothstep(2.62,2.44,fy);if(run>0.&&fy<.95&&u.y>=1.6)w+=run*.9*smoothstep(.95,.75,fy)*exp((fy-.9)*1.3)*smoothstep(.4,.62,ns(vec2(u.x*.8+sd*21.,floor(u.y/3.2)*3.7)));
  w+=.16*smoothstep(.55,.85,s1*.6+s2*.5);
  c=mix(c,c*vec3(.36,.345,.31)+vec3(.006),clamp(w,0.,1.)*(.45*mix(.5,1.,pk)+.5*age));
  /* wet foot of the wall: black-green algae, then a splash of road dust */
