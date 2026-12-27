@@ -16,7 +16,7 @@ const propLook = {
   else if(kd==5){c=c*(.8+.4*n1)+.006;pR=.42+.25*n1;}
   else if(kd==6){c=mix(c,vec3(.78,.55,.22),.5)*(.75+.35*n1);pM=1.;pR=.26+.28*n2;}
   else if(kd==7){c*=.7+.6*h1(floor(tp*40.));pR=.52;}
-  else if(kd==8){c*=.78+.4*n1;c=mix(c,vec3(.42,.38,.32),smoothstep(.6,.75,n2)*.35);pR=.92;}
+  else if(kd==8){c*=.78+.4*n1;c=mix(c,vec3(.42,.38,.32),smoothstep(.6,.75,n2)*.35*min(1.,(c.r+c.g+c.b)*2.));pR=.92;}
   else{float f=ns(vec2((vWP.x+vWP.z)*7.,vWP.y*1.1)),wv=sin((vWP.x+vWP.z)*1900.)*.5+.5;c=mFade(c,.2+.15*n1)*(.72+.42*f);bh=f*.012*uMQ;pR=.95;}
   diffuseColor.rgb=mSettle(c,wn.y,tp,kd==3||kd==7?.18:kd==0?.42:.55,pR);
   totalEmissiveRadiance+=vColor*vG*uNight*2.2;`,
@@ -214,18 +214,18 @@ const roadMat = std({}, {
   frag: `float x=vR.x,s=vR.y,hw=vR.z,L=vR.w,k0=floor(vQ.x+.5),c=mod(k0,10.),ow=step(9.5,k0),on0=step(.01,hw);vec2 P=vWP.xz,P2=mat2(.8,.6,-.6,.8)*P;float e=hw>.01?abs(x)/hw:0.,ed=hw>.01?hw-abs(x):9.,nk=.9;
   float n1=ns(P*.13),n2=ns(P*.9),n3=ns(P*.031+5.),mx=smoothstep(.36,.7,n1*.55+n3*.5);
   vec3 r=mix(gc(0.,P*.23)*vec3(.47,.48,.5),gc(1.,P2*.21)*vec3(1.05,1.04,1.12),mx),nr=mix(gn(0.,P*.23),gn(1.,P2*.21),mx);
-  r*=(.62+.72*clamp(gc(0.,P2*.037).g/.45,0.,1.)+.18*n3)*(c<1.5?.68:c<2.5?.8:.95);pR=.88;
+  r*=(.7+.62*clamp(gc(0.,P2*.037).g/.45,0.,1.)+.18*n3)*(c<1.5?.8:c<2.5?.9:1.);pR=.88;
   /* two-tone: whole lanes relaid at different times, old ones grey and bleached, new ones dark, with a tarred joint between */
   float edv=length(vWP-cameraPosition),near=smoothstep(26.,4.,edv)*uMQ;
   if(on0>.5&&c<3.5){float sx=step(0.,x),sq=(s+sx*17.+(n2-.5)*2.6)/47.,sg=floor(sq),lh=mix(h1(vec2(sg*1.7+sx*9.,c+3.)),h1(vec2((sg+1.)*1.7+sx*9.,c+3.)),smoothstep(.955,1.,fract(sq))),ja=abs(x)+n2*.05;r=mix(r,vec3(mLum(r))*vec3(1.07,1.,.89),.75)*mix(.7,1.,smoothstep(.1,.9,lh));pR+=.05*lh;r*=1.-.5*smoothstep(.07,.03,ja)*step(.42,ns(vec2(s*.3,sx*7.)));}
-  if(near>0.){float g=gc(0.,P*1.37).g/.36,g4=gc(1.,P2*2.3).g/.07;r*=mix(1.,clamp(g*.55+g4*.45,.35,2.),near*.55);nr=mix(nr,(nr+gn(0.,P*1.37)*1.)*.5,near*.6);nk+=.9*near;}
+  if(near>0.){float g=gc(0.,P*1.37).g/.36,g4=gc(1.,P2*2.3).g/.07;r*=mix(1.,clamp(g*.5+g4*.5,.3,2.4),near*.72);nr=mix(nr,(nr+gn(0.,P*1.37)*1.)*.5,near*.6);nk+=.9*near;}
   if(c>2.5){float k=smoothstep(.35,.7,ns(P*.05+9.));r=mix(r*1.12,gc(5.,P*.3)*vec3(3.,2.8,2.5),k*.55);nr=mix(nr,gn(5.,P*.3),k*.5);}
   if(on0>.5&&c<3.5){float tr=abs(fract(abs(x)/1.75+.25)-.5),tk=smoothstep(.2,.42,tr)*(1.-smoothstep(.8,.95,e));r*=1.-.33*tk*(.6+.6*n1);pR-=.07*tk;nk*=1.-.3*tk;
     /* oil and soot down the middle of the lane, between the wheels */
     float ol=smoothstep(.16,.02,tr)*smoothstep(.35,.75,ns(vec2(x*3.,s*.23))*.6+n2*.4)*(1.-smoothstep(.8,.95,e));r*=1.-.5*ol;pR-=.03*ol;}
   /* tar patches, trench cuts, manholes */
   if(on0>.5){vec2 q=vec2((x+40.)/2.3,s/6.1),id=floor(q),f=fract(q);float h=h1(id+c*7.),lo=.08+.3*h1(id+3.),hi=.95-.35*h1(id+5.);if(h<.2){float pk=h1(id+31.),n8=ns(P*2.3)*.6+ns(P*7.1)*.4-.5,fx=f.x+n8*.13,fy=f.y+n8*.06,k=smoothstep(lo,lo+.03,fy)*(1.-smoothstep(hi,hi+.03,fy))*smoothstep(.07,.15,fx)*(1.-smoothstep(.85,.93,fx));r=mix(r,r*vec3(.97,.985,1.03)*(pk<.8?.58:.8)*(.55+.45*gc(1.,P*.31).g/.11),k*.85);r*=1.-.35*smoothstep(0.,.35,k)*smoothstep(1.,.65,k);pR-=k*.08;}
-    float hs=floor(s/43.),xc=(h1(vec2(hs,c+2.))-.5)*hw*1.2,mh=length(vec2(x-xc,mod(s,43.)-20.));if(c<3.5){r=mix(r,vec3(.055,.05,.047)*(.7+.5*step(.5,fract((P.x+P.y)*9.))),1.-smoothstep(.31,.33,mh));r*=1.-.4*(1.-smoothstep(.0,.06,abs(mh-.36)));}}
+    float hs=floor(s/43.),xc=(h1(vec2(hs,c+2.))-.5)*hw*1.2,mh=length(vec2(x-xc,mod(s,43.)-20.));if(c<3.5){vec2 mp=vec2(x-xc,mod(s,43.)-20.);vec2 mq=abs(fract(mp*13.)-.5);float mt=step(.5,fract((floor(mp.x*13.)+floor(mp.y*13.))*.5+.25)),stud=smoothstep(.2,.12,mix(mq.x,mq.y,mt))*step(mix(mq.y,mq.x,mt),.42)*step(mh,.26),rg=smoothstep(.02,.008,abs(mh-.285)),far9=smoothstep(3.,14.,edv);r=mix(r,vec3(.15,.145,.135)*(.8+.4*n2),(1.-smoothstep(.41,.45,mh))*.4);r=mix(r,vec3(.07,.062,.055)*mix(.6+1.1*stud+.8*rg,.95,far9),1.-smoothstep(.31,.325,mh));r*=1.-.6*(1.-smoothstep(.0,.02,abs(mh-.325)));}}
   if(on0>.5&&c<3.5){float i=floor(s/57.),z=mod(s,57.),h=h1(vec2(i,c+5.));if(h<.4){float xx=(h1(vec2(i,9.))-.5)*hw*1.1+(z-20.)*(h-.2)*.12,k=smoothstep(14.,17.,z)*(1.-smoothstep(19.+h*22.,24.+h*22.,z));float t=min(abs(x-xx),h<.18?abs(x-xx-1.35):9.);r*=1.-.5*k*smoothstep(.11,.06,t)*(.55+.45*ns(P*7.));}
     vec2 oc=vec2(floor(x/3.),floor(s/5.3)),of=vec2(mod(x,3.),mod(s,5.3))-vec2(.6+1.8*h1(oc+3.),1.+3.3*h1(oc+8.));float od=length(of*vec2(1.2,.8));r*=1.-.42*step(h1(oc+1.),.32)*smoothstep(.34+.25*n2,.05,od);}
   float ho=smoothstep(.8,.9,ns(P*.31+17.)*.8+n2*.2+gc(0.,P*.6).g*.2-.05)*smoothstep(1.4,2.6,c+n3)*.7;vec3 hd=dust(P);r=mix(r,mix(vec3(dot(hd,vec3(.3,.6,.1))),hd,.42)*.36,ho*.8);nk+=ho;
@@ -241,6 +241,8 @@ const roadMat = std({}, {
     m*=wear*.92;r=mix(r,mc,m);pR-=m*.2;
   }
   float du=on0*(1.-smoothstep(0.,c<2.5?1.15:.9,ed+n2*1.1-.5))+(c>2.5?.32*smoothstep(.4,.8,n1):.12*smoothstep(.55,.9,n1));du=clamp(du,0.,1.)*(c<1.5?.38:1.);{vec3 d5=dust(P);r=mix(r,mix(vec3(mLum(d5))*vec3(1.08,1.,.88),d5,.5)*.92,du*.8);}nr=mix(nr,gn(3.,P*.27),du*.8);pR=mix(pR,.96,du);
+  /* dry leaves and bits blown against the kerb, more in some stretches than others */
+  if(near>.02&&on0>.5&&ed<2.2&&c<3.5){float dn=(.1+.9*smoothstep(1.7,.05,ed))*smoothstep(.42,.72,ns(P*.21+4.)*.75+n2*.25)*.62;for(int i=0;i<2;i++){float q=float(i);vec2 lp=mat2(.8,.6,-.6,.8)*P*(8.2+q*3.7)+q*3.3,id=floor(lp),f=fract(lp)-.5;float h=h1(id+q*13.);if(h<dn){float a=h1(id+5.)*6.283,sa=sin(a),ca=cos(a),k9=h1(id+9.);f+=(vec2(h1(id+2.),k9)-.5)*.3;vec2 g=mat2(ca,sa,-sa,ca)*f,g2=mat2(ca,sa,-sa,ca)*(f+vec2(.05,.04));float wd=1.5+3.*g.x*g.x+k9*1.3;r*=1.-.5*near*smoothstep(.36,.24,length(g2*vec2(1.,wd)));float lf=smoothstep(.33,.29,length(g*vec2(1.,wd)));vec3 lc=mix(vec3(.30,.18,.055),vec3(.50,.36,.075),step(.62,k9))*(.65+.6*h1(id+21.))*(1.-.35*smoothstep(.02,.0,abs(g.y)));r=mix(r,lc,lf*smoothstep(0.,.3,near));nk*=1.-lf*.8;pR=mix(pR,.8,lf);}}}
   diffuseColor.rgb=r;` + WETG.replace('ns(P*.9)*.25)', 'ns(P*.9)*.25+on0*(.2*smoothstep(1.5,.3,ed)-.17))'), last: WETLAST, norm: GNORM
 });
 const walkMat = std({}, { key: 'walk', tex: ['G', 'GN'], fhead: WLIB + GR, uni: WUNI, frag: soil + 'float k=smoothstep(.35,.6,w*.6+b*.4);r=mix(r*.8,cg(P*.3)*3.3,.35+k*.6);nr=mix(nr,gn(5.,P*.3),k);diffuseColor.rgb=r;pR=.95;' + WETG, last: WETLAST, norm: GNORM });
@@ -320,8 +322,8 @@ const ZONES = {
   beachfront: { lo: 2, hi: 4, shop: .5, up: [33, 5, 31, 7, 33, 26], g: [34, 21, 16], pal: FLATW, tree: .3, sp: ['neem', 'palm', 'neem'], ed: 'wall', wall: .5, park: .5, bill: .06, vs: .15, pave: 1 },
   adyar: { lo: 2, hi: 4, shop: .15, up: [1, 5, 7, 2, 33, 3], g: [21, 34, 22, 34], pal: FLATW.concat(CREAM), tree: .65, sp: ['rain', 'neem', 'banyan', 'gul', 'tall'], ed: 'wall', wall: 1, park: .3, bill: .02, vs: 0 },
   lbroad: { lo: 2, hi: 4, shop: .95, up: [26, 31, 2, 1, 5, 7], g: [21], pal: BRITE, tree: .45, sp: ['rain', 'banyan', 'neem'], ed: 'wall', wall: 0, park: .9, bill: .22, vs: .5, big: 1 },
-  mylapore: { lo: 2, hi: 4, shop: .8, up: [5, 7, 1, 3, 30, 7, 8, 6], g: [37, 22, 37, 21], pal: WARMW, tree: .42, sp: ['neem', 'rain', 'neem', 'tall'], ed: 'wall', wall: 0, park: 1, bill: .03, vs: .45 },
-  mylares: { lo: 2, hi: 3, shop: .25, up: [1, 3, 5, 7, 30, 6], g: [37, 22, 21, 34, 37], pal: WARMW, tree: .5, sp: ['neem', 'neem', 'coco'], ed: 'wall', wall: .7, park: .7, bill: 0, vs: .05 },
+  mylapore: { lo: 2, hi: 4, shop: .8, up: [5, 7, 1, 3, 30, 7, 8, 6], g: [37, 22, 37, 21], pal: pal('#e2d3b0','#cdb98a','#e8dfca','#cfae9a','#dcd6b4','#b0705c','#ece7d8','#a9bda6','#a3b7c2','#c0966a','#c3cbb0','#b9a58e'), tree: .42, sp: ['neem', 'rain', 'neem', 'tall'], ed: 'wall', wall: 0, park: 1, bill: .03, vs: .45 },
+  mylares: { lo: 2, hi: 3, shop: .25, up: [1, 3, 5, 7, 30, 6], g: [37, 22, 21, 34, 37], pal: pal('#e2d3b0','#cdb98a','#e8dfca','#cfae9a','#dcd6b4','#b0705c','#ece7d8','#a9bda6','#a3b7c2','#c0966a','#c3cbb0','#b9a58e'), tree: .5, sp: ['neem', 'neem', 'coco'], ed: 'wall', wall: .7, park: .7, bill: 0, vs: .05 },
   triplicane: { lo: 3, hi: 5, shop: .88, up: [1, 30, 5, 6, 8, 2, 4, 3], g: [22, 21], pal: GRIME.concat(WARMW), tree: .1, sp: ['neem'], ed: 'wall', wall: 0, park: 1, bill: .08, vs: .85 },
   georgetown: { lo: 3, hi: 5, shop: .92, up: [30, 1, 26, 2, 5, 8, 6, 3], g: [18, 22], pal: GRIME, tree: .1, sp: ['neem'], ed: 'wall', wall: 0, park: 1, bill: .07, vs: .95 },
   bazaar: { lo: 2, hi: 4, shop: .7, up: [1, 2, 5, 30, 7, 26, 8], g: [22, 21], pal: BRITE.concat(GRIME), tree: .35, sp: ['neem', 'rain', 'banyan'], ed: 'wall', wall: .2, park: .9, bill: .08, vs: .55 },
@@ -1441,7 +1443,7 @@ function* buildChunk(key) {
           if (r < Z.tree * (M1 || e.c <= 2 ? .85 : .5) && !(typeof BNT !== 'undefined' && BNT.inside(x, z))) { if (openView(x, z, hash(r * 77)) || !free(x, z, .2)) continue; const q = hash(r * 911), k0 = Z.sp[q * Z.sp.length | 0], k = k0 === 'banyan' ? 'rain' : k0 /* its hanging roots would stand in the traffic lane */, tight = nr || blockedAt(x + nx * 3, z + nz * 3), c = (tight ? .8 : .92) * (e.w < 6 ? .86 : 1) + hash(q * 77) * .2; put(k, x, y, z, tight ? Math.atan2(-nx, -nz) + (hash(q * 31) - .5) * 1.2 : q * 60, c * (tight ? .8 : 1) * (.92 + q * .16), c, tight ? .17 : .04); solid2(cols, x, z, .5, .5, 0); const gh = groundH(x, z); if (gh > .03 && e.wk) patchAt(x, gh + (e.dy || 0) + .009, z, o.dx, o.dz, Math.min(.55, d - e.w / 2 - .2), .6, -4); if (q < .85) put('leaves', o.x + nx * (e.w / 2 + .04), gh > .03 ? (e.c <= 2 ? KERB : KLOW) + .012 : .012, o.z + nz * (e.w / 2 + .04), Math.atan2(-nz, nx), 1, 1), put('leavesr', o.x + nx * (e.w / 2 + .02), .01, o.z + nz * (e.w / 2 + .02), Math.atan2(-nz, nx), 1, 1); }
           else if (nr) continue; else if (Z.park > .4 && e.c <= 3 && r > .9 - Z.park * .28) { const yw = Math.atan2(nx, nz); if (e.w > 8.5 && M1 && r > .82 && Z.vs < .3 && !Z.marina) { const t = e.w / 2 - .95, y2 = Math.atan2(o.dx, o.dz) + (e.ow || sd < 0 ? 0 : Math.PI); for (let k = 0; k < 1 + (r * 71 % 1 * 3 | 0); k++) { const px = o.x + nx * t + o.dx * k * 5.2, pz = o.z + nz * t + o.dz * k * 5.2; if (onRoad(px, pz, e, .3) || s + k * 5.2 > e.len - 14) break; put('pcar', px, 0, pz, y2, 1, 1, r * 1e5 + k * 7 | 0); solid2(cols, px, pz, 1.7, 3.9, y2); } } else if (e.w > 8.5 && M1 && r > .82) { const t = e.w / 2 - .8, y2 = Math.atan2(o.dx, o.dz) + (e.ow || sd < 0 ? 0 : Math.PI); for (let k = 0; k < 1 + (r * 71 % 1 * 3 | 0); k++) { const px = o.x + nx * t + o.dx * k * 3.1, pz = o.z + nz * t + o.dz * k * 3.1; if (onRoad(px, pz, e, .3) || s + k * 3.1 > e.len - 12) break; put('pauto', px, 0, pz, y2 + (hash(k + r) - .5) * .12); solid2(cols, px, pz, 1.35, 2.6, y2); } } else for (let k = 0; k < 6; k++) { const v = hash(r * 50 + k * 3.3); if (v < .25 || blockedAt(x + o.dx * k * .72 + nx * .8, z + o.dz * k * .72 + nz * .8) || !free(x + o.dx * k * .72, z + o.dz * k * .72, .1) || !bikeFits(x + o.dx * k * .72, z + o.dz * k * .72, yw + .35 + (v - .5) * .4)) continue; put(['pbike', 'pscoot', 'pbike', 'pmoped'][v * 40 % 4 | 0], x + o.dx * k * .72, e.c <= 2 ? KERB : 0, z + o.dz * k * .72, yw + .35 + (v - .5) * .4, 1, 1, v * 100 | 0); } }
           else if (M1 && Z.shop > .5 && r > .93) { if (free(x + nx * .3, z + nz * .3, 1)) put('kiosk', x + nx * .3, KERB, z + nz * .3, Math.atan2(-nx, -nz), 1, 1, r * 1e4 | 0), solid2(cols, x + nx * .3, z + nz * .3, 1.9, 1.5, Math.atan2(-nx, -nz)); }
-          else if (M1 && e.c < 2 && r > .9) for (let q = 0; q < 2; q++) put('barricade', x + o.dx * q * 2.2 - nx * .8, KERB, z + o.dz * q * 2.2 - nz * .8, Math.atan2(nx, nz) + .1 * q);
+          else if (M1 && e.c < 2 && r > .9 && !(window.MARINA_GATES || []).some(g => Math.hypot(g.x - x, g.z - z) < 9)) for (let q = 0; q < 2; q++) put('barricade', x + o.dx * q * 2.2 - nx * .8, KERB, z + o.dz * q * 2.2 - nz * .8, Math.atan2(nx, nz) + .1 * q);
         }
       }
       /* signals on yellow arms where main roads end at a crossing. Traffic keeps left */

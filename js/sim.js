@@ -132,7 +132,7 @@ async function loadLater() {
   await Promise.all([(async () => { for (const k of LATER) { try { await loadVeh(k); } catch (e) { continue; } const s = VEH[k].mat.sheets; await send([s.a.value, s.b.value]); addVeh(k); await new Promise(r => setTimeout(r, 60)); } })(), (async () => { for (const n of new Set(WHO)) if (!PEOPLE.fig[n]) { try { await PEOPLE.one(n); } catch (e) { continue; } const f = PEOPLE.fig[n]; await send([f.t, f.nt, f.b]); People.add(n); await new Promise(r => setTimeout(r, 60)); } })()]);
 }
 async function loadLife() { await Promise.all([loadTrees(), loadPeople()]); }
-function startLife() { paintArt(); for (const k in VEH) if (VEH[k].g) addVeh(k); Glow.make(); Dust.make(); People.make(); startTrees(); }
+function startLife() { paintArt(); paintPlates(); for (const k in VEH) if (VEH[k].g) addVeh(k); Glow.make(); Dust.make(); People.make(); startTrees(); }
 /* one kind of vehicle: those that drive, and those that stand at the kerb */
 function addVeh(kind) {
   const t = KIND[kind]; if (t) { t.m = [vehSet(kind, t.n), vehSet(kind, t.n, true, 1), vehSet(kind, t.n, true, 2)]; scene.add(...t.m); if (kind === 'bus') openBus(t); } Scatter.dirty = true;

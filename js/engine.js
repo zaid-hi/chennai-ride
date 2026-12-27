@@ -89,9 +89,9 @@ float skyV(vec3 p,vec3 n){vec2 u=(p.xz+n.xz*1.3-uSVm.xy)*uSVm.z+.5;vec2 e=abs(u-
 /* film look: used by the last pass, or straight in the materials on the lowest setting */
 const FILM = `
 /* a film curve: firm toe, straight middle, soft shoulder. A little of each colour leaks into the others, so strong light goes pale instead of neon */
-vec3 film(vec3 c,float hu){c=max(c,0.);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.17),0.);c=mix(c,vec3(l),.02+.3*smoothstep(1.,8.,l));
+vec3 film(vec3 c,float hu){c=max(c,0.);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.1),0.);c=mix(c,vec3(l),.02+.3*smoothstep(1.,8.,l));
   /* each colour bent alone makes strong orange yellow. hu puts the middle one back between the other two where it was, which keeps the hue */
-  vec3 v=clamp((c*(2.51*c+.02))/(c*(2.43*c+.62)+.13),0.,1.);float m=max(c.r,max(c.g,c.b)),n=min(c.r,min(c.g,c.b)),a=max(v.r,max(v.g,v.b)),b=min(v.r,min(v.g,v.b));return mix(v,b+(a-b)*(c-n)/max(m-n,1e-4),hu*smoothstep(0.,.25,(c.r-c.b)/max(m,1e-4)));}`;
+  vec3 v=clamp((c*(2.51*c+.032))/(c*(2.43*c+.6)+.137),0.,1.);float m=max(c.r,max(c.g,c.b)),n=min(c.r,min(c.g,c.b)),a=max(v.r,max(v.g,v.b)),b=min(v.r,min(v.g,v.b));return mix(v,b+(a-b)*(c-n)/max(m-n,1e-4),hu*smoothstep(0.,.25,(c.r-c.b)/max(m,1e-4)));}`;
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', FILM + '\nvec3 CustomToneMapping(vec3 color){float e=toneMappingExposure,h=floor(e/16.);return film(color*(e-h*16.),h*.1);}');
 /* only what can be glossy carries the reflection search; it costs loading time in every material that has it. o.ssr: 1 asks for it, 0 refuses */
 const glossy = o => !PHONE && !o.basic && (o.ssr !== undefined ? !!o.ssr : /^(veh|facade|front)$/.test(o.key)), shiny = o => Object.values(TIERS).some(q => q.ssr) && glossy(o);
@@ -173,7 +173,7 @@ uniform float uSh,uFr;uniform sampler2D tLm;uniform float uPost,uT,uNight,uWet,u
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=pM;')
       .replace('#include <normal_fragment_maps>', o.norm ? `{${o.norm}\n normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}` : '')
       .replace('#include <aomap_fragment>', o.basic ? 'reflectedLight.indirectDiffuse*=pA;' : `{vec3 bN=normalize((vec4(normal,0.)*viewMatrix).xyz);
-        reflectedLight.indirectDiffuse=reflectedLight.indirectDiffuse*pA*mix(.12,1.,pSV)+RECIPROCAL_PI*material.diffuseColor*pA*(uBG*(.55-.45*bN.y)*(.35+.65*pSV)*exp(-max(vWP.y,0.)*.05)+uBW*(1.-pSV*.8)*(.62-.38*dot(bN,vec3(uSunD.x,0.,uSunD.z))));}
+        reflectedLight.indirectDiffuse=reflectedLight.indirectDiffuse*pA*mix(.28,1.,pSV)+RECIPROCAL_PI*material.diffuseColor*pA*(uBG*(.55-.45*bN.y)*(.35+.65*pSV)*exp(-max(vWP.y,0.)*.05)+uBW*(1.-pSV*.8)*(.62-.38*dot(bN,vec3(uSunD.x,0.,uSunD.z))));}
         ${MT && /mWall\(/.test(o.frag || '') ? 'reflectedLight.indirectDiffuse*=mix(mSh,vec3(1.),min(reflectedLight.directDiffuse.g/(reflectedLight.indirectDiffuse.g+1e-4),1.));' : ''}
         reflectedLight.indirectSpecular*=mix(1.,pA,.6);`)
       .replace('#include <lights_fragment_maps>', `float pSV=skyV(vWP,normalize((vec4(normal,0.)*viewMatrix).xyz));
@@ -246,11 +246,11 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 20), new THREE.Sha
   #include <colorspace_fragment>
   }` })); sky.renderOrder = -100; sky.frustumCulled = false; scene.add(sky);
 /* sun and si: colour and strength of the disk measured in each sky picture (Noon 4.5 against 1.45 from the whole sky). env 1 is the sky as it was photographed.
-   Evening is measured at 6 degrees; our sun stands at 11. More sky light and less gain than measured, so lit walls stay orange and shade stays blue */
+   Evening is measured at 6 degrees; our sun stands at 15. Shade gets about twice the measured sky light by day: an eye sees into shade, a camera does not. More sky light and less gain than measured, so lit walls stay orange and shade stays blue */
 const TIMES = {
-  Morning: { sun: [1, .62, .32], si: 7.2, el: 17, az: 95, n: 0, env: 1.75, ex: .95, hu: .5, fog: [.57, .56, .59], fs: [2.2, 1.35, .72], fd: .0013, fh: .02 },
-  Noon: { sun: [1, .92, .78], si: 10, el: 50, az: 150, n: 0, env: .94, ex: .72, hu: .6, fog: [.72, .82, .92], fs: [1.15, 1.12, 1.02], fd: .0013, fh: .012, mk: .4, wet: { si: 10.4, env: .8, ex: .82, fog: [1.26, 1.24, 1.16], fs: [1.8, 1.7, 1.5], fd: .0023, mk: 1 } },
-  Evening: { sun: [1, .43, .14], si: 7.2, el: 11, az: 262, n: .25, env: .95, ex: 1, hu: .7, fog: [.42, .31, .33], fs: [2.4, 1, .34], fd: .0013, fh: .02, wet: { ex: 1.8 } },
+  Morning: { sun: [1, .62, .32], si: 7.2, el: 17, az: 95, n: 0, env: 2.5, ex: .92, hu: .5, fog: [.57, .56, .59], fs: [2.2, 1.35, .72], fd: .0013, fh: .02, wet: { env: 1.5, ex: 1 } },
+  Noon: { sun: [1, .92, .78], si: 10, el: 50, az: 150, n: 0, env: 1.85, ex: .65, hu: .6, fog: [.72, .82, .92], fs: [1.15, 1.12, 1.02], fd: .0013, fh: .012, mk: .4, wet: { si: 10.4, env: .8, ex: .82, fog: [1.26, 1.24, 1.16], fs: [1.8, 1.7, 1.5], fd: .0023, mk: 1 } },
+  Evening: { sun: [1, .53, .22], si: 8, el: 14, az: 262, n: .25, env: 1.9, ex: .97, hu: .7, fog: [.5, .4, .41], fs: [2.4, 1, .34], fd: .0013, fh: .02, wet: { env: 1, ex: 1.45 } },
   Night: { sun: '#9fb4e8', si: .07, el: 55, az: 120, n: 1, env: .2, ex: 1.7, fog: [.05, .04, .036], fs: [.035, .03, .03], fd: .0016, fh: .012 }
 };
 const uHu = { value: 0 }, NOW = {}; let timeName = 'Evening', rainOn = false, rainAmt = 0, skyNow = null, envI = 1;
@@ -396,7 +396,7 @@ const Post = (() => {
    if(d<120.){vec3 p=vec3((v*2.-1.)*P.xy*d,-d),a=pos(v+vec2(R.x,0.))-p,b=p-pos(v-vec2(R.x,0.)),cc=pos(v+vec2(0.,R.y))-p,ee=p-pos(v-vec2(0.,R.y)),n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(cc.z)<abs(ee.z)?cc:ee)),wp=(uCW*vec4(p,1.)).xyz,wn=mat3(uCW)*n;
     float mx=max(min(abs(a.z),abs(b.z)),min(abs(cc.z),abs(ee.z))),ok=1.-smoothstep(1.,1.6,mx/(.04+.035*d+.0016*d*d)); /* 0 on a soft edge, where the dot blends two distances and shade would speckle */
     float s=0.,nl=max(dot(n,uSV.xyz),0.);if(uSV.w>.01){vec3 q=(M0*vec4(wp+wn*.05,1.)).xyz;vec2 e=abs(q.xy-.5);if(max(e.x,e.y)<.49)s=step(q.z-.0012,unpackRGBAToDepth(textureLod(S0,q.xy,0.)));else{q=(M1*vec4(wp+wn*.5,1.)).xyz;e=abs(q.xy-.5);s=max(e.x,e.y)<.49?step(q.z-.002,unpackRGBAToDepth(textureLod(S1,q.xy,0.))):1.;}}
-    float sv=skyV(wp,wn),eS=uSunI*nl*s,eK=uSkyI*mix(.12,1.,sv)*(.7+.3*wn.y)+dot(uBG*(.55-.45*wn.y)*(.35+.65*sv)+uBW*(1.-sv*.8)*.6,vec3(.33)),sk=eK/(eK+eS+1e-4);
+    float sv=skyV(wp,wn),eS=uSunI*nl*s,eK=uSkyI*mix(.28,1.,sv)*(.7+.3*wn.y)+dot(uBG*(.55-.45*wn.y)*(.35+.65*sv)+uBW*(1.-sv*.8)*.6,vec3(.33)),sk=eK/(eK+eS+1e-4);
    #ifdef AO
     vec4 ao=vec4(0.);float w=0.;for(int i=0;i<4;i++){vec2 u=v+(vec2(i&1,i>>1)*2.-1.)*R;float q=.02+max(0.,1.-abs(z(u)-d)/(d*.03+.03));ao+=textureLod(A,u,0.)*q;w+=q;}ao/=w;
     vec3 al=clamp(c*3.14159/(eK+eS+.02),0.,.8);float day=1.-uNight;vec3 x=al*day,o=vec3(pow(ao.a,1.35)),ob; o=mix(vec3(1.),o,ok);ob=max(o,((o*(2.04*x-.33)+(-4.79*x+.64))*o+(2.76*x+.69))*o);c*=mix(vec3(1.),ob,mix(.75,sk,day))*mix(1.,o.x,.18*(1.-sk));c+=ao.rgb*al*.5*day*ok;
@@ -445,7 +445,7 @@ const Post = (() => {
    if(ml>1.2&&t.a>uNr){mv*=min(1.,26./ml)*R;float j=h1(gl_FragCoord.xy)-.5,w=1.;for(int i=0;i<9;i++){vec4 s=textureLod(C,v+mv*((float(i)+.5+j)/9.-.5),0.);float k=step(t.a*.85,s.a)*step(uNr,s.a);c+=s.rgb*k;w+=k;}c/=w;}
    else{if(uRK<1.)c=crisp(v);vec3 a=textureLod(C,v+vec2(R.x,0.),0.).rgb,b=textureLod(C,v-vec2(R.x,0.),0.).rgb,g=textureLod(C,v+vec2(0.,R.y),0.).rgb,h=textureLod(C,v-vec2(0.,R.y),0.).rgb;a/=1.+a;b/=1.+b;g/=1.+g;h/=1.+h;c/=1.+c;vec3 lo=min(c,min(min(a,b),min(g,h))),hi=max(c,max(max(a,b),max(g,h)));c=clamp(c+(c*4.-a-b-g-h)*(uRK<1.?uSharp*2.1:uSharp),max(lo*.9,0.),min(hi*1.06,.997));c/=1.-c;}
    c=c*e+(soft(1.,3.)*.4+soft(2.6,14.)*.35+soft(4.4,48.)*.25)*.13;
-   vec2 q=v-.5;c*=1.-dot(q,q)*.3;c=film(c,uHu);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
+   vec2 q=v-.5;c*=1.-dot(q,q)*.2;c=film(c,uHu);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
    gl_FragColor=vec4(c+(h1(gl_FragCoord.xy+fract(uT)*61.)-.5)*.012,1.);}`, { C, B: Bl, VT, EX, D, P, uRP, uExp: U.uExp, uT: U.uT, R, uMB: { value: 0 }, uNr, uRK, uHu, uSharp: { value: .16 } });
   const panes = new Map(); /* clear panes in the cockpit are unlit, so at night they are dimmed or they would shine */
   const run = (m, t) => { q.material = m; renderer.setRenderTarget(t); renderer.render(qs, oc); };

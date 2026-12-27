@@ -13,13 +13,29 @@ function paintArt() {
     const Y = 512; x.fillStyle = '#dedbd0'; x.fillRect(X, Y, 262, 198); x.fillStyle = a; x.fillRect(X, Y + 160, 262, 38); T('SOUND HORN', X + 131, Y + 44, 34, b, 220); T(i ? 'நன்றி மீண்டும் வருக' : 'கடவுள் துணை', X + 131, Y + 92, 27, a, 230); x.fillStyle = '#e8b822'; x.fillRect(X + 56, Y + 108, 150, 40); T(i ? 'TN 09 AB 4417' : 'TN 07 CK 2086', X + 131, Y + 137, 24, '#161616', 138); T('STOP', X + 131, Y + 188, 26, '#f2ead4', 100); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PHONE ? 2 : 8; artTex.value = t;
 }
+/* Number plates. Back and front: height of the middle, width, height; null = none. two: letters on two lines, yl: yellow plate of a hired vehicle. The numbers are made up, with letters that are never issued */
+const PLATE = { bike: { b: [.66, .2, .134], two: 1 }, moto: { b: [.66, .2, .134], two: 1 }, moped: { b: [.5, .19, .127], two: 1 }, scooter: { b: [.5, .2, .134], two: 1 }, auto: { b: [1.12, .5, .11], f: [.63, .42, .094], yl: 1 }, hatch: { b: [.62, .5, .11], f: [.4, .5, .11] }, compact: { b: [.74, .46, .105], f: [.4, .46, .105] }, sedan: { b: [.66, .5, .11], f: [.42, .5, .11] }, van: { b: [.62, .5, .11], f: [.5, .5, .11] }, amby: { b: [.765, .46, .105], f: [.36, .46, .105] }, lorry: { b: [1.3, .52, .116], f: [.77, .5, .11], yl: 1 }, truck: { f: [.57, .5, .11], yl: 1 }, bus: { b: [1.12, .56, .124], f: [.42, .52, .116], yl: 1, z: 5.3 } }, plateTex = { value: null };
+function paintPlates() {
+  const c = document.createElement('canvas'), K = PHONE ? .5 : 1; c.width = 1024 * K; c.height = 512 * K; const x = c.getContext('2d'); x.scale(K, K); x.textAlign = 'center'; x.textBaseline = 'middle';
+  const one = (X, Y, W, H, L) => { x.fillStyle = '#e9e9e4'; x.fillRect(X, Y, W, H); x.strokeStyle = '#1b1b1c'; x.lineWidth = 3; x.strokeRect(X + 5, Y + 5, W - 10, H - 10); x.fillStyle = '#18181a'; const h = H / L.length; L.forEach((t, i) => { x.font = `700 ${h * (L.length > 1 ? .8 : .72)}px "Arial Narrow",Arial,sans-serif`; x.fillText(t, X + W / 2 + (L.length > 1 ? 0 : 8), Y + (L.length > 1 ? 4 : 2) + (h - (L.length > 1 ? 3 : 0)) * (i + .5), W - (L.length > 1 ? 22 : 58)); }); if (L.length < 2) { x.fillStyle = '#23479c'; x.font = '700 13px Arial,sans-serif'; x.fillText('IND', X + 23, Y + H * .66); } for (const q of [.09, .91]) { x.fillStyle = '#77777a'; x.beginPath(); x.arc(X + W * q, Y + 11, 3, 0, 7); x.fill(); } };
+  for (let i = 0; i < 12; i++) { const n = String(1013 + i * 733 % 8900), d = ['01', '04', '06', '07', '09', '10', '14', '22'][i * 5 % 8], s = ['OI', 'IO', 'OA', 'OK', 'IB', 'OS'][i % 6]; one(i % 2 * 384, (i >> 1) * 85, 384, 85, [`TN ${d} ${s} ${n}`]); one(768 + i % 2 * 128, (i >> 1) * 85, 128, 85, [`TN ${d} ${s}`, n]); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PHONE ? 2 : 8; plateTex.value = t;
+}
+/* a flat plate on brackets in front of whatever the body has there */
+function addPlates(k, g) {
+  const p = PLATE[k], u = VEH[k].mat.sheets, A = g.attributes, P = A.position, n0 = P.count, S = [[p.b, -1, u.pb], [p.f, 1, u.pf]].filter(s => s[0]);
+  for (const [[y, w, h], s, U] of S) { let z = 0; if (p.z) z = p.z; else for (let i = 0; i < n0; i++) if (Math.abs(P.getX(i)) < w / 2 && Math.abs(P.getY(i) - y) < h / 2 && P.getZ(i) * s > z) z = P.getZ(i) * s; if (!z) continue; if (!p.z) z += .012; U.value.set(y, w, h, p.z ? z : z - .004); }
+  if (p.z) return; const Q = S.filter(s => s[2].value.w > 0); if (!Q.length || n0 + Q.length * 4 > 65535) return;
+  for (const [a, b] of Object.entries(A)) { const o = new b.array.constructor(b.array.length + Q.length * 4 * b.itemSize); o.set(b.array); const M = o instanceof Int8Array ? 127 : 1; Q.forEach(([[y, w, h], s, U], q) => { for (let i = 0; i < 4; i++) { const j = (n0 + q * 4 + i) * b.itemSize; if (a === 'position') { o[j] = (i === 1 || i === 2 ? .5 : -.5) * w * s; o[j + 1] = y + (i > 1 ? .5 : -.5) * h; o[j + 2] = (U.value.w + .004) * s; } else if (a === 'normal') o[j + 2] = M * s; } }); g.setAttribute(a, new THREE.BufferAttribute(o, b.itemSize, b.normalized)); }
+  const add = a => { const o = new a.constructor(a.length + Q.length * 6); o.set(a); Q.forEach((_, q) => o.set([0, 1, 2, 0, 2, 3].map(i => n0 + q * 4 + i), a.length + q * 6)); return o; }; g.setIndex(new THREE.BufferAttribute(add(g.index.array), 1)); g.userData.raw.l1 = add(g.userData.raw.l1);
+}
 /* one material per vehicle: colour sheet, a mask sheet (paint, roughness, metal), wheels turned in the shader. aI: roll, steer, brake, seed */
 function vehMat(k) {
-  const o = { a: { value: null }, b: { value: null } };
+  const o = { a: { value: null }, b: { value: null }, pb: { value: new THREE.Vector4() }, pf: { value: new THREE.Vector4() } }, pl = PLATE[k] || {};
   const m = std({}, {
-    key: 'veh', nocol: true, uni: { tA: o.a, tB: o.b, uGn: { value: k === 'compact' ? 11 : 1.25 }, uBs: { value: k === 'bus' ? 1 : k === 'truck' ? 2 : 0 }, tArt: artTex }, last: MATS.coat('vCt','.09','normal','.3'), vhead: `attribute vec4 aW,aI;varying vec2 vU;varying vec3 vLP;varying vec4 vI;
+    key: 'veh', nocol: true, uni: { tA: o.a, tB: o.b, uGn: { value: k === 'compact' ? 11 : 1.25 }, uBs: { value: k === 'bus' ? 1 : k === 'truck' ? 2 : 0 }, tArt: artTex, tPl: plateTex, uPB: o.pb, uPF: o.pf, uPK: { value: new THREE.Vector2(pl.two || 0, pl.yl || 0) } }, last: MATS.coat('vCt','.09','normal','.3'), vhead: `attribute vec4 aW,aI;varying vec2 vU;varying vec3 vLP;varying vec4 vI;
     void turn(inout vec3 p,inout vec3 n){vec4 w=aW*8.;if(w.z>.5){float c=cos(aI.x),s=sin(aI.x);vec2 q=p.yz-w.yx;p.yz=vec2(q.x*c-q.y*s,q.x*s+q.y*c)+w.yx;n.yz=vec2(n.y*c-n.z*s,n.y*s+n.z*c);}if(w.w>.5){float c=cos(aI.y),s=sin(aI.y);p.z-=w.x;p.xz=vec2(p.x*c+p.z*s,p.z*c-p.x*s);p.z+=w.x;n.xz=vec2(n.x*c+n.z*s,n.z*c-n.x*s);}}`,
-    vnorm: '{vec3 tp=position;turn(tp,objectNormal);}', vert: '{vec3 tn=vec3(0.,1.,0.);turn(transformed,tn);vU=uv;vLP=transformed;vI=aI;}', fhead: 'uniform sampler2D tA,tB,tArt;uniform float uGn,uBs;varying vec2 vU;varying vec3 vLP;varying vec4 vI;float vCt=0.;',
+    vnorm: '{vec3 tp=position;turn(tp,objectNormal);}', vert: '{vec3 tn=vec3(0.,1.,0.);turn(transformed,tn);vU=uv;vLP=transformed;vI=aI;}\n#ifdef USE_INSTANCING\nif(aI.w==0.||aI.w==1.)vI.w=.02+.96*fract(sin(dot(floor(instanceMatrix[3].xz*2.),vec2(.129898,.78233)))*437.585);\n#endif\n', fhead: 'uniform sampler2D tA,tB,tArt,tPl;uniform vec4 uPB,uPF;uniform vec2 uPK;uniform float uGn,uBs;varying vec2 vU;varying vec3 vLP;varying vec4 vI;float vCt=0.;',
     frag: `vec3 a=texture2D(tA,vU).rgb,b=texture2D(tB,vU).rgb;
     #ifdef USE_COLOR
     /* city buses: the shell is repainted, all red with a cream line, or cream with maroon below and along the band */
@@ -28,7 +44,7 @@ function vehMat(k) {
     if(uBs>.5&&uBs<1.5&&vLP.y<1.12)a=mix(a,vec3(dot(a,vec3(.35,.45,.2)))*vec3(.8,.79,.76),smoothstep(.0,.08,a.b-a.r));
     /* tube lights inside the bus after dark */
     if(uBs>.5&&uBs<1.5&&abs(vLP.x)<1.03&&abs(vLP.z)<5.&&vLP.y>1.&&vLP.y<2.57)totalEmissiveRadiance+=a*uNight*.3;
-    float l=dot(a,vec3(.3,.6,.1));a=mix(a,min(vColor*l*uGn,1.),smoothstep(.3,.7,b.r)*smoothstep(.62,.46,b.g));
+    float l=dot(a,vec3(.3,.6,.1));vec3 vp=vColor*l*uGn;a=mix(a,vp*min(1.,.56/max(max(vp.r,max(vp.g,vp.b)),.001)),smoothstep(.3,.7,b.r)*smoothstep(.62,.46,b.g));
     #endif
     if(uBs>.5){float n4=floor(vI.w*3.99);vec2 q;
       if(uBs<1.5){q=vec2((vLP.x+.47)/.89,(vLP.y-2.465)/.19);if(vLP.z>5.3&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){a=texture2D(tArt,vec2((q.x+mod(n4,2.))*.5,1.-(floor(n4*.5)+1.-q.y)*.09375)).rgb;totalEmissiveRadiance+=a*a*mix(1.1,.5,uNight);}}
@@ -41,7 +57,10 @@ function vehMat(k) {
     vCt=max(pt,smoothstep(.04,.3,mx)*smoothstep(.6,.1,b.b)*smoothstep(.95,.55,b.g)*.55)*(1.-gl);
     a*=mix(1.,.94+.08*big,vCt);a=mix(a,a*.3+.003,gl);
     du=du*.04+.23*smoothstep(.62,.08,vLP.y)*(.45+.55*du)+up*.05*big;
-    a=mix(a,vec3(.235,.21,.175),du*step(.03,b.g));vCt*=1.-du*.55;diffuseColor.rgb=a*(1.-uWet*.12);pR=clamp(mix(mix(b.g,.42,vCt),.9,du*.8),.05,1.);pM=b.b*(1.-du*.6)*(1.-vCt);pA=.6+.4*smoothstep(0.,.5,vLP.y);`
+    a=mix(a,vec3(.235,.21,.175),du*step(.03,b.g));vCt*=1.35*(1.-du*.55);diffuseColor.rgb=a*(1.-uWet*.12);pR=clamp(mix(mix(b.g,.42,vCt),.9,du*.8),.05,1.);pM=b.b*(1.-du*.6)*(1.-vCt);pA=.6+.4*smoothstep(0.,.5,vLP.y);
+    {float sz=vLP.z>0.?1.:-1.;vec4 pq=sz>0.?uPF:uPB;vec2 pt2=vec2(vLP.x/max(pq.y,.01)*sz,(vLP.y-pq.x)/max(pq.z,.01))+.5;
+     if(pq.w>0.&&vLP.z*sz>pq.w&&pt2.x>0.&&pt2.x<1.&&pt2.y>0.&&pt2.y<1.){float pn=floor(fract(vI.w*7.31)*11.99),pc=mod(pn,2.),pr=floor(pn*.5);vec2 pu=uPK.x>.5?vec2(.75+(pc+pt2.x)*.125,1.-(pr+1.-pt2.y)*.166):vec2((pc+pt2.x)*.375,1.-(pr+1.-pt2.y)*.166);
+      vec3 pg=texture2D(tPl,pu).rgb;if(uPK.y>.5)pg*=vec3(1.,.66,.05);diffuseColor.rgb=mix(pg*.8,vec3(.235,.21,.175),du*.6);pR=.42;pM=0.;vCt=.25;}}`
   }); return Object.assign(m, { sheets: o });
 }
 for (const k in VEH) VEH[k].mat = vehMat(k);
@@ -69,7 +88,7 @@ function openBus(t) {
      #include <colorspace_fragment>
     }` }), t.n); m.frustumCulled = false; m.count = 0; scene.add(m);
 }
-async function loadVeh(k) { const v = VEH[k], [g, a, b] = await Promise.all([loadMesh(`assets/v/${k}.bin`), img(`assets/v/${k}_c.webp`), img(`assets/v/${k}_m.webp`)]); if (k === 'bus') turnBus(g); v.g = g; v.mat.sheets.a.value = tex2(a, true); v.mat.sheets.b.value = tex2(b, false); for (const t of [v.mat.sheets.a.value, v.mat.sheets.b.value]) t.flipY = false; g.computeBoundingBox(); v.H = g.boundingBox.max.y; }
+async function loadVeh(k) { const v = VEH[k], [g, a, b] = await Promise.all([loadMesh(`assets/v/${k}.bin`), img(`assets/v/${k}_c.webp`), img(`assets/v/${k}_m.webp`)]); if (k === 'bus') turnBus(g); v.g = g; v.mat.sheets.a.value = tex2(a, true); v.mat.sheets.b.value = tex2(b, false); for (const t of [v.mat.sheets.a.value, v.mat.sheets.b.value]) t.flipY = false; g.computeBoundingBox(); v.H = g.boundingBox.max.y; if (PLATE[k]) addPlates(k, g); }
 /* a set of instances of a vehicle; own geometry object because each set has its own wheel state */
 const lodIx = (g, n) => { const u = g.userData; u.ix = u.ix || {}; return n ? u.ix[n] = u.ix[n] || new THREE.BufferAttribute(u.raw['l' + n], 1) : g.index; };
 function vehSet(k, n, shadow = true, lod = 0) { const v = VEH[k], g = new THREE.BufferGeometry(); g.setIndex(lodIx(v.g, lod)); for (const a in v.g.attributes) g.setAttribute(a, v.g.attributes[a]); const I = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); I.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aI', I); const m = new THREE.InstancedMesh(g, v.mat, n); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.count = 0; m.aI = I; return nearShade(m); }
@@ -149,7 +168,7 @@ const treeLook = (o, key, ld = LD) => ({
   diffuseColor.rgb*=uTint*mix(vec3(.84,.9,.86),vec3(1.14,1.08,.95),vR)*(.84+.32*vN);diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.4,.5,.1))*vec3(1.1,1.07,.76),vA.z*2.);diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.35,.55,.1))),diffuseColor.rgb,.74)*vec3(.32,.43,.4);diffuseColor.rgb=mix(diffuseColor.rgb,mDust*.42,.12);pA=.35+.65*vA.x;pR=.75-.2*uGl.x;}`,
   norm: `vec3 q0=dFdx(vWP),q1=dFdy(vWP);vec2 s0=dFdx(vMapUv),s1=dFdy(vMapUv);float dt=s0.x*s1.y-s1.x*s0.y;vec3 N0=normalize(vWN),tU=(q0*s1.y-q1*s0.y)*sign(dt),tV=(q1*s0.x-q0*s1.x)*sign(dt);vec2 nm;if(bK>.5){nm=texture(tBk,vec3(vMapUv,uBt.w+4.)).xy*2.-1.;nm.y=-nm.y;nm*=1.3;}else nm=vec2(lN.x*2.-1.,1.-lN.y*2.)*.95*step(vA.y,.25);wn=normalize(N0+(tU/max(length(tU),1e-6)*nm.x-tV/max(length(tV),1e-6)*nm.y*-1.)*(bK>.5?1.:.8));`,
   /* light through the leaf: strongest looking towards the sun, weaker where leaves lie in layers */
-  last: `if(leafK>.5&&vA.y<.25){outgoingLight-=(reflectedLight.directSpecular+reflectedLight.indirectSpecular)*(uLT.y-.2*uGl.x);float fs=max(dot(normalize(vWP-cameraPosition),uSunD),0.),lt=lN.z*lN.z*uGl.y*(1.-vA.z);vec3 tc=diffuseColor.rgb*vec3(.86,1.04,.52);${THRU('lt*uLT.x*(.55+.8*fs*fs)', 'tc', 1)}outgoingLight+=tc*uFogC*(.06+lt*.2)*pA;}`
+  last: `if(leafK>.5&&vA.y<.25){outgoingLight-=(reflectedLight.directSpecular+reflectedLight.indirectSpecular)*(uLT.y-.2*uGl.x);float fs=max(dot(normalize(vWP-cameraPosition),uSunD),0.),lt=lN.z*lN.z*uGl.y*(1.-vA.z);vec3 tc=diffuseColor.rgb*vec3(.86,1.04,.52);${THRU('lt*uLT.x*(.55+.8*fs*fs)', 'tc', 1)}outgoingLight+=tc*uFogC*(.22+lt*.5)*(.4+.6*pA);}`
 });
 /* the shade a crown throws: always drawn from the thinned list, so it costs little */
 const treeShade = o => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: TREE.leaf, alphaTest: .4, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uGr = { value: new THREE.Vector2(o.m, o.gr) }; s.vertexShader = TREEV + 'varying float vK;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aR.y;\n#ifdef USE_INSTANCING\n{' + TWIG.replace('TK', '1.').replace(/tw=smoothstep\(.*?tD\)/, 'tw=0.') + '}\n#endif'); s.fragmentShader = 'varying float vK;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(vK>.25)diffuseColor.a=1.;'); }; m.customProgramCacheKey = () => 'treeshade'; return m; };
@@ -170,7 +189,7 @@ function startTrees() {
   float cI=uId*4.+floor(vC.x+.5);vec2 cU=(vec2(mod(cI,${NX}.),floor(cI/${NX}.))+vec2(vQ.x*.5+.5,vQ.y)*.985+.0075)/vec2(${NX}.,${NY}.);vec4 fc=texture2D(map,cU);vec2 fq=fwidth(vQ)*vec2(${S / 2}.,${S}.);fc.a*=1.+clamp(log2(max(fq.x,fq.y)),0.,4.)*.08;if(fc.a<mix(1.02,.4,smoothstep(0.,.7,vF)))discard;
   diffuseColor=vec4(fc.rgb*fc.rgb*mix(vec3(.84,.9,.86),vec3(1.14,1.08,.95),vR)*(.88+.24*ns(vWP.xz*.8+vWP.y*.7)),1.);diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.35,.55,.1))),diffuseColor.rgb,.74)*vec3(.32,.43,.4);diffuseColor.rgb=mix(diffuseColor.rgb,mDust*.42,.12);pA=.8;pR=.9;`,
     norm: `vec3 fn=texture2D(tFN,cU).xyz*2.-1.;float ca=floor(vC.x+.5)*1.5707963;vec3 vd=normalize(vec3(cameraPosition.x-vWP.x,0.,cameraPosition.z-vWP.z));float cs=cos(ca),sn=sin(ca);vec2 lv=vec2(fn.x*cs-fn.z*sn,fn.x*sn+fn.z*cs);wn=normalize(vec3(vd.z,0.,-vd.x)*lv.x+vec3(0.,1.,0.)*fn.y+vd*lv.y);`,
-    last: `{outgoingLight-=(reflectedLight.directSpecular+reflectedLight.indirectSpecular)*uLT.y;float fs=max(dot(normalize(vWP-cameraPosition),uSunD),0.);vec3 tc=diffuseColor.rgb*vec3(.86,1.02,.46)*smoothstep(.02,.16,(diffuseColor.g-diffuseColor.r)/max(diffuseColor.g,.004));${THRU('uLT.x*.45*(.55+.8*fs*fs)', 'tc', 1)}outgoingLight+=tc*uFogC*.06;}`
+    last: `{outgoingLight-=(reflectedLight.directSpecular+reflectedLight.indirectSpecular)*uLT.y;float fs=max(dot(normalize(vWP-cameraPosition),uSunD),0.);vec3 tc=diffuseColor.rgb*vec3(.86,1.02,.46)*smoothstep(.02,.16,(diffuseColor.g-diffuseColor.r)/max(diffuseColor.g,.004));${THRU('uLT.x*.45*(.55+.8*fs*fs)', 'tc', 1)}outgoingLight+=tc*uFogC*.26;}`
   };
   const mid0 = () => Q.trees > 100 ? 36 : Q.trees * .3, mid = () => (LD.set(), mid0()), far = () => Q.trees - (Q.trees > 100 ? 12 : 17); LD.set = () => { const d = mid0(), f = far(); LD.value.set(d * .35, d - 15 > d * .45 ? d - 15 : d * .5, f, 5); };
   const kinds = {}; all.forEach((h, i) => {
