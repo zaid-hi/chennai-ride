@@ -39,7 +39,7 @@ const Gait = (() => {
     /* the hand turns the rest of the way and may bend at the wrist */
     return [cl, ua, fa, hang(fa, S.ha, mul(mul(fr, about(unit(f0), a.pr || 0)), about(unit(x0), a.wr || 0)))];
   };
-  const leg = (S, w, l) => { const t0 = sub(S.kn, S.th), s0 = sub(S.ft, S.kn), o = about(Y, l.out), q = reach(at(w, S.th), l.a, hypot(...t0), hypot(...s0), turn(about(Y, l.out * .6), Z)); const th = hang(w, S.th, aim(t0, X, q.u, q.ax)), sh = hang(th, S.kn, aim(s0, X, q.f, q.ax)), ft = hang(sh, S.ft, mul(o, about(X, l.ph))); return [th, sh, ft, hang(ft, S.to, mul(o, about(X, l.ph - l.fx)))]; };
+  const leg = (S, w, l) => { const t0 = sub(S.kn, S.th), s0 = sub(S.ft, S.kn), o = about(Y, l.out), q = reach(at(w, S.th), l.a, hypot(...t0), hypot(...s0), turn(about(Y, l.out * .6), l.pole || Z)); const th = hang(w, S.th, aim(t0, X, q.u, q.ax)), sh = hang(th, S.kn, aim(s0, X, q.f, q.ax)), ft = hang(sh, S.ft, mul(o, about(X, l.ph))); return [th, sh, ft, hang(ft, S.to, mul(o, about(X, l.ph - l.fx)))]; };
   const body = (S, p) => { const T = trunk(S, p), m3 = flip(T[3]), m0 = flip(T[0]), B = []; T.forEach((w, i) => B[i] = w); arm(S, T[3], p.L).forEach((w, i) => B[34 + i] = w); arm(S, m3, p.R).forEach((w, i) => B[53 + i] = flip(w)); leg(S, T[0], p.l).forEach((w, i) => B[72 + i] = w); leg(S, m0, p.r).forEach((w, i) => B[76 + i] = flip(w)); return B; };
   /* the highest the hips can be with this foot still on its spot */
   const room = (S, p, l, side) => { const w = trunk(S, p)[0], h = at(side < 0 ? flip(w) : w, S.th), R = (hypot(...sub(S.kn, S.th)) + hypot(...sub(S.ft, S.kn))) * .997, x = l.a[0] - h[0], z = l.a[2] - h[2]; return l.a[1] + sqrt(max(.01, R * R - x * x - z * z)) - h[1]; };
@@ -72,7 +72,7 @@ const Gait = (() => {
   const hold = {
     side: (S, k = 0) => ({ fl: 2 + k * 5, ab: 7 + k * 2, in: 26, el: 17 + k * 12, pr: 0 }),
     back: S => ({ to: rel(S, .035, .36, -.18), pole: [1, -.2, -.8], pr: -70, fwd: -6 }), front: (S, k = 0) => ({ to: rel(S, .045, .5 + k * .02, .19), pole: [1, -.4, -.5], pr: 25, fwd: 4 }),
-    hip: S => ({ to: rel(S, .19, .7, .0), pole: [1, .1, -.55], pr: 60, wr: 25 }), look: S => ({ to: rel(S, .1, .9, .3), pole: [.5, -1, -.2], pr: -70, wr: 10, fwd: 4 }), ear: S => ({ to: rel(S, .165, 1.58, S.s[4][1] + .085), pole: [.55, -1, .1], pr: -40, wr: 10, up: 3 }), waist: S => ({ to: rel(S, .06, .68, .2), pole: [1, -.8, -.2], pr: -30, fwd: 3 })
+    hip: S => ({ to: rel(S, .19, .7, .0), pole: [1, .1, -.55], pr: 60, wr: 25 }), look: S => ({ to: rel(S, .1, .9, .3), pole: [.5, -1, -.2], pr: -70, wr: 10, fwd: 4 }), ear: S => ({ to: rel(S, .165, 1.58, S.s[4][1] + .085), pole: [.55, -1, .1], pr: -40, wr: 10, up: 3 }), umb: S => ({ to: rel(S, .12, .74, .25), pole: [.8, -1, -.3], pr: -20, wr: 0, fwd: 3 }), waist: S => ({ to: rel(S, .06, .68, .2), pole: [1, -.8, -.2], pr: -30, fwd: 3 })
   };
   /* a spot on the body: x and z in shoulder heights of a grown man, y from 0 at the hip to 1 at the shoulder */
   const rel = (S, x, y, z) => { const k = S.ua[1] / 1.428; return [x * k, S.th[1] + (S.ua[1] - S.th[1]) * (y * .8 + .06), S.s[2][1] + (z + .01) * k]; };
@@ -95,9 +95,22 @@ const Gait = (() => {
     wait: [K.old ? { w: -1, look: 28, nod: 0, L: H.back, R: H.back } : { w: 1, look: 30, nod: 0, L: man(K) ? H.hip : S => H.front(S), R: man(K) ? side(.5) : S => H.front(S, 1) }, { w: -1, look: 34, nod: 1, L: side(.4), R: K.old || K.soft || kind === 'tunic' ? H.waist : H.hip }],
     talk: [{ w: 1, look: 9, nod: 0, bob: 3, L: side(.3), R: say(low, high) }, { w: -1, look: 10, nod: 0, bob: 3, L: say(low, wide), R: K.old ? H.waist : side(.6) }],
     listen: [{ w: 1, look: 7, nod: 3, bob: 5, L: side(.3), R: side(.7) }, { w: -1, look: 8, nod: 2, bob: 6, L: side(.8), R: K.old ? H.waist : side(.6) }],
+    wave: [{ w: -1, look: 5, nod: -2, n: 12, L: side(.3), R: (S, u) => ({ to: rel(S, .27 + .075 * sin(TAU * 2 * u), 1.42, .1), pole: [1, -.7, -.2], pr: -80, up: 9, wr: 0 }) }],
+    /* under an umbrella, on the way and standing */
+    umb: [{ st: .94, arm: .8, odd: 0, lean: 0, nod: 1, look: 2, out: 3, R: H.umb }], umbs: [{ w: 1, look: 14, nod: 0, n: 2, L: side(.4), R: H.umb }],
     phone: [{ w: 1, look: 5, nod: 24, L: side(.3), R: H.look }, { w: -1, look: 30, nod: 3, L: side(.5), R: H.ear }]
   });
-  const NW = 24, NS = 24, TIME = { idle: 13, wait: 14, talk: 9, listen: 11, phone: 12 };
+  /* ---- sitting in a car, a van or a truck. The middle between the hip joints is the zero point. Hands and feet are given in metres from there, for the left side; r: the right side where it differs ---- */
+  const SITS = {
+    drive: { lean: -15, foot: [.12, -.17, .7], ph: -38, hand: [.17, .4, .36], pole: [.8, -1, -.2] }, driveup: { lean: -7, foot: [.13, -.36, .46], ph: -14, hand: [.17, .36, .37], pole: [.9, -1, -.2] },
+    ride: { lean: -19, foot: [.12, -.2, .68], ph: -20, hand: [.1, .1, .3], pole: [1, -.4, -.5] }, rideup: { lean: -9, foot: [.12, -.36, .44], ph: -8, hand: [.11, .11, .32], pole: [1, -.4, -.5] },
+    ridephone: { lean: -17, foot: [.12, -.2, .68], ph: -20, hand: [.1, .1, .3], pole: [1, -.4, -.5], r: [.1, .36, .28], nod: 16 }
+  };
+  function sit(S, o) {
+    const k = S.ua[1] / 1.428, lo = S.th[1] / .893, p = { hip: [0, -S.th[1], -S.th[2]], pel: [o.lean, 0, 0], s1: [2, 0, 0], s2: [4, 0, 0], s3: [5, 0, 0], head: [3 + (o.nod || 0), 0, 0] }, T = trunk(S, p), arm1 = (w, a) => ({ to: at(back(w), mulS(a, k)), pole: o.pole, pr: -20, wr: 10 });
+    p.L = arm1(T[3], o.hand); p.R = arm1(flip(T[3]), o.r || o.hand); p.l = { a: mulS(o.foot, lo), ph: o.ph, fx: 0, out: 6, pole: [0, 1, .35] }; p.r = { ...p.l, a: [...p.l.a] }; return p;
+  }
+  const NW = 24, NS = 24, TIME = { idle: 13, wait: 14, talk: 9, listen: 11, phone: 12, wave: 1.7, umbs: 9 };
 
   /* B: rows of bones as they came, nf rows of nb. Gives new rows with the riders first, and where each clip is: clip.ways[name] = [[first row, rows, seconds, stride]] */
   function make(kind, B, nb, nf, clip) {
@@ -106,19 +119,32 @@ const Gait = (() => {
     const old = (f, b) => { const o = f * w0 + b * 12; return { r: [B[o], B[o + 1], B[o + 2], B[o + 4], B[o + 5], B[o + 6], B[o + 8], B[o + 9], B[o + 10]], t: [B[o + 3], B[o + 7], B[o + 11]] }; };
     /* how faces and fingers sit on the head and hands: fingers half curled as in the old idle, faces as in the old clip of the same name */
     const ride = (f, a, b) => { const q = back(old(f, a)), L = []; for (let i = b[0]; i <= b[1]; i++) L[i] = then(q, old(f, i)); return L; }, i0 = clip.idle[0], LH = ride(i0, 37, [38, 52]), RH = ride(i0, 56, [57, 71]), faces = {};
+    /* the four fingers a little apart, so that they are seen one by one */
+    { const k = S.ua[1] / 1.428; for (const [H, s] of [[LH, 1], [RH, -1]]) [[.048, -.061, .05, -6], [.055, -.068, .031, -1.5], [.055, -.071, .011, 3], [.046, -.074, -.01, 8]].forEach(([x, y, z, a], i) => { const p = [(S.ha[0] + x * k) * s, S.ha[1] + y * k, S.ha[2] + z * k], r = about(unit([.77 * s, .62, 0]), a * s), q = { r, t: sub(p, turn(r, p)) }; for (let b = 0; b < 3; b++) { const o = (s > 0 ? 41 : 60) + i * 3 + b; H[o] = then(H[o], q); } }); }
     for (const name in W) c.ways[name] = W[name].map(v => {
-      const go = name === 'walk', n = go ? NW : name === 'talk' ? 40 : NS, P = go ? walk(S, K, n, v) : stand(S, K, n, v), first = out.length, [fa, fn] = clip[go ? 'idle' : name] || clip.wait;
+      const go = name === 'walk' || name === 'umb', n = go ? NW : v.n || (name === 'talk' ? 40 : NS), P = go ? walk(S, K, n, v) : stand(S, K, n, v), first = out.length, [fa, fn] = clip[go ? 'idle' : name] || clip.wait;
       P.forEach((p, i) => { const R = body(S, p), f = fa + Math.floor(i * fn / n), F = faces[f] = faces[f] || ride(f, 5, [6, 33]), row = new Float32Array(w0); for (let b = 0; b < nb; b++) { const m = R[b] || (b < 34 ? then(R[5], F[b]) : b < 53 ? then(R[37], LH[b]) : then(R[56], RH[b])), o = b * 12; for (let q = 0; q < 3; q++) { row[o + q * 4] = m.r[q * 3]; row[o + q * 4 + 1] = m.r[q * 3 + 1]; row[o + q * 4 + 2] = m.r[q * 3 + 2]; row[o + q * 4 + 3] = m.t[q]; } } out.push(row); });
       return [first, n, TIME[name] || 1, P.st || 0];
     });
+    { const F = ride(i0, 5, [6, 33]); for (const q in SITS) { const R = body(S, sit(S, SITS[q])), row = new Float32Array(w0); for (let b = 0; b < nb; b++) { const m = R[b] || (b < 34 ? then(R[5], F[b]) : b < 53 ? then(R[37], LH[b]) : then(R[56], RH[b])), o = b * 12; for (let e = 0; e < 3; e++) { row[o + e * 4] = m.r[e * 3]; row[o + e * 4 + 1] = m.r[e * 3 + 1]; row[o + e * 4 + 2] = m.r[e * 3 + 2]; row[o + e * 4 + 3] = m.t[e]; } } c['s_' + q] = out.length; out.push(row); } }
     const N = new Float32Array(out.length * w0); out.forEach((r, i) => N.set(r, i * w0)); c.cad = K.cad; return { B: N, nf: out.length, clip: c };
   }
   /* a sari's and a veshti's skirt was tied to the waist and a little to both feet, so legs came out through it. Here each half of the cloth goes with the leg inside it, evenly shared in the middle,
      and the wide trouser cuffs under the hem are drawn in to a bare ankle. g: position (floats), aBi, aBw (bytes) */
+  const lerpz = (S, y) => S.ft[2] + (S.kn[2] - S.ft[2]) * min(1, max(0, (y - S.ft[1]) / (S.kn[1] - S.ft[1])));
   function trim(kind, g) {
-    const K = KIND[kind]; if (!K || !(K.soft < .6)) return 0; const S = SK[K.sk], P = g.attributes.position.array, I = g.attributes.aBi.array, W = g.attributes.aBw.array, step = (a, b, v) => { v = min(1, max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }; let n = 0;
+    const K = KIND[kind]; const top = { kurta: 1, tunic: .95, girl: .8 }[kind]; if (!K || !top && !(K.soft < .6)) return 0; const S = SK[K.sk], P = g.attributes.position.array, I = g.attributes.aBi.array, W = g.attributes.aBw.array, step = (a, b, v) => { v = min(1, max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }; let n = 0;
+    /* the four bones of one point: what it had, k of it given to L */
+    const put = (o, k, L) => { const w = new Map(); for (let q = 0; q < 4; q++) if (W[o + q]) w.set(I[o + q], (w.get(I[o + q]) || 0) + W[o + q] / 255 * (1 - k)); for (const [b, v] of L) w.set(b, (w.get(b) || 0) + v * k); const T = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), t = T.reduce((a, q) => a + q[1], 0); let left = 255; for (let q = 3; q >= 0; q--) { const v = q ? Math.round((T[q] ? T[q][1] : 0) / t * 255) : left; I[o + q] = T[q] ? T[q][0] : 0; W[o + q] = v; left -= v; } };
     for (let i = 0; i < P.length / 3; i++) {
-      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], o = i * 4; if (y > .95 || abs(x) > .32) continue; const w = new Map(); let leg = 0, up = 0; for (let k = 0; k < 4; k++) if (W[o + k]) { const b = I[o + k], v = W[o + k] / 255; w.set(b, (w.get(b) || 0) + v); if (b >= 73 && b !== 76) leg += v; if (b > 1 && b < 72) up += v; }
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], o = i * 4; if (kind === 'kurta') {
+        /* the kurta: its trousers are two tubes that end under the skirt. They are drawn in at the top, and the skirt goes with thigh and shin as they do, a little wider at the hem */
+        if (y < .6 && y > .2 && (i < 5489 || i > 6364) && abs(x) < .24) { const x0 = S.kn[0] * (x < 0 ? -1 : 1), z0 = lerpz(S, y), k = 1 - .24 * step(.24, .5, y); P[i * 3] = x0 + (x - x0) * k; P[i * 3 + 2] = z0 + (z - z0) * k; n++; }
+        if (i < 5489 || i > 6364 || y > .98) continue; const l = step(-.09, .09, x), k = 1 - step(.7, .98, y), kn = step(.3, .6, y), f = 1 + .07 * (1 - step(.46, .7, y)); P[i * 3] = x * f; P[i * 3 + 2] = z * f; put(o, k, [[72, l * kn], [73, l * (1 - kn)], [76, (1 - l) * kn], [77, (1 - l) * (1 - kn)]]); n++; continue; }
+      if (kind !== 'kurta' && top) { /* a long top: front and back panel and what is turned in at the slits, found by their place in the picture. Each half goes smoothly with its leg */
+        if (y > top || abs(x) > .3) continue; const U = g.attributes.uv.array, q = U instanceof Float32Array ? 1 : 65535, u = U[i * 2] / q; if (u < .18 || u > .487 || (u < .222 || u > .44) && U[i * 2 + 1] / q < .82) continue; let arm = 0; for (let k = 0; k < 4; k++) if (I[o + k] > 33 && I[o + k] < 72) arm += W[o + k]; if (arm > 8) continue;
+        const l = step(-.12, .12, x), kn = step(S.kn[1] - .2, S.kn[1] + .1, y); put(o, 1 - step(top - .28, top, y), [[72, l * kn], [73, l * (1 - kn)], [76, (1 - l) * kn], [77, (1 - l) * (1 - kn)]]); n++; continue; }
+      if (y > .95 || abs(x) > .32) continue; const w = new Map(); let leg = 0, up = 0; for (let k = 0; k < 4; k++) if (W[o + k]) { const b = I[o + k], v = W[o + k] / 255; w.set(b, (w.get(b) || 0) + v); if (b >= 73 && b !== 76) leg += v; if (b > 1 && b < 72) up += v; }
       if (leg > .97 && y < .26) { if (y < .075) continue; const x0 = (S.ft[0] - .012 * step(.075, .1, y)) * (x < 0 ? -1 : 1), z0 = S.ft[2] - .008, k = min(1, ((kind === 'sari' ? .026 : .036) + max(0, .1 - y) * 1.6) / hypot(x - x0, z - z0)); P[i * 3] = x0 + (x - x0) * k; P[i * 3 + 2] = z0 + (z - z0) * k; n++; continue; }
       if (up > .02) continue; const k = 1 - step(.6, .95, y), l = step(-.1, .1, x), kn = step(.38, .62, y); if (k < .01) continue; for (const [b, v] of w) w.set(b, v * (1 - k)); for (const [b, v] of [[72, l * kn], [73, l * (1 - kn)], [76, (1 - l) * kn], [77, (1 - l) * (1 - kn)]]) w.set(b, (w.get(b) || 0) + v * k);
       const T = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), t = T.reduce((a, q) => a + q[1], 0); let left = 255; for (let q = 3; q >= 0; q--) { const v = q ? Math.round((T[q] ? T[q][1] : 0) / t * 255) : left; I[o + q] = T[q] ? T[q][0] : 0; W[o + q] = v; left -= v; } n++;

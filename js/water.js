@@ -8,12 +8,12 @@ W.tWv.value = (() => {
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PHONE ? 2 : 8; t.needsUpdate = true; return t;
 })();
 const WUNI = { tWv: W.tWv, uRT: W.uRT, uRM: W.uRM, uRY: W.uRY, tShore: W.tShore, uShZ: W.uShZ, tS0: skyU.a, tS1: skyU.b, uSk: { value: new THREE.Vector4() }, uSkK: skyU.k, uSunC: skyU.sunC };
-const WLIB = `uniform sampler2D tWv,uRT,tS0,tS1,tShore;uniform mat4 uRM;uniform vec2 uRY,uShZ;uniform vec4 uSk;uniform float uSkK;
+const WLIB = `uniform sampler2D tWv,uRT,tS0,tS1,tShore;uniform mat4 uRM;uniform vec2 uRY,uShZ;uniform vec4 uSk;uniform float uSkK;uniform vec3 uBl,uHz;
 vec2 wv(vec2 q,float s,vec2 d){return texture2D(tWv,q/s+d*uT).rg*2.-1.;}
 vec2 wv2(vec2 q,float s,vec2 d){mat2 m=mat2(.77,.64,-.64,.77);return (texture2D(tWv,m*q/s+d*uT).rg*2.-1.)*m;}
 vec3 skyT(sampler2D t,float o,vec3 v,float l){float u=atan(v.z,v.x)/6.28318531+.5+o;vec2 p=vec2(u,(.5-asin(clamp(v.y,.004,1.))/3.14159265)/.53);vec3 e=pow(textureLod(t,p,l).rgb,vec3(2.2));return e/max(1.-e,.09);}
-vec3 skyR(vec3 v,float l){vec3 c=mix(skyT(tS0,uSk.x,v,l)*uSk.z,skyT(tS1,uSk.y,v,l)*uSk.w,uSkK);float q=dot(c,vec3(.3,.6,.1)),w=smoothstep(.02,.32,(c.b-c.r)/max(c.b,.01));c=mix(c*1.12,vec3(q)*vec3(.48,.93,1.62)*1.1+vec3(.0,.05,.16),w*.8*(1.-uNight)*(1.-uWet));c=mix(c,vec3(q)*vec3(.94,1.,1.06),uWet*.85);
- vec3 h=mix(uFogC,uFogS,pow(max(dot(v,uSunD),0.),4.)*.75);return mix(c,h,max(exp(-v.y*22.)*.93,exp(-v.y*5.)*.42*(1.-uNight)));}
+vec3 skyR(vec3 v,float l){vec3 c=mix(skyT(tS0,uSk.x,v,l)*uSk.z,skyT(tS1,uSk.y,v,l)*uSk.w,uSkK);float q=dot(c,vec3(.3,.6,.1)),w=smoothstep(.02,.32,(c.b-c.r)/max(c.b,.01));c=mix(c*1.1,vec3(q)*uBl*1.08+vec3(.0,.03,.08),w*.8*(1.-uNight)*(1.-uWet));c=mix(c,vec3(q)*vec3(.94,1.,1.06),uWet*.85);
+ vec3 h=mix(uFogC,uFogS,pow(max(dot(v,uSunD),0.),4.)*.75);return mix(c,h,max(exp(-v.y*22.)*.93,exp(-v.y*uHz.y)*uHz.x*.65));}
 /* what a flat wet surface shows. V points to the eye, sl is the slope of the ripples */
 vec3 refl(vec3 p,vec3 V,vec2 sl,float l){vec3 n=normalize(vec3(-sl.x,1.,-sl.y)),r=reflect(-V,n);r.y=max(abs(r.y),.012);r=normalize(r);vec3 c=skyR(r,l+1.);
  float rk=uRY.y*smoothstep(1.1,.12,abs(p.y-uRY.x));if(rk>.002){vec4 q=uRM*vec4(p.x,uRY.x,p.z,1.);vec2 h=normalize(V.xz+1e-5),u=q.xy/q.w+vec2(dot(sl,vec2(-h.y,h.x))*(V.y*1.1+.08),dot(sl,h))*.95;
@@ -33,7 +33,9 @@ float gPu=0.,gG=0.,gF=0.;`;
 const WETLAST = `if(uWet>.01){vec3 wV=normalize(cameraPosition-vWP);float wD=length(vWP-cameraPosition);vec2 wS=(wv(vWP.xz,2.3,vec2(.05,.03))*.018+rings(vWP.xz)*.11*smoothstep(26.,8.,wD))*gPu+(vec2(ns(vWP.xz*9.),ns(vWP.zx*9.+4.))-.5)*.045*(1.-gPu);
  float wF=.02+.98*pow(1.-max(wV.y,0.),5.);wF=(wF*mix(mix(.42,.55,uNight*uNight),.95,gPu)+.035*gPu)*uWet*gG;vec3 wR=refl(vWP,wV,wS,mix(3.4,.6,gPu));
  /* no mirror picture (Low): the street hides the low sky, and only puddles are smooth enough to show it whole */
- if(uRY.y<.998){float hz=(1.-pSV)*.95;vec3 wN=mix(uStC,wR*mix(.16,.34,gPu),smoothstep(hz-.3,hz+.3,wV.y));wN/=1.+dot(wN,vec3(.33))*.6;wR=mix(wN,wR,uRY.y);}wR/=1.+dot(wR,vec3(.3))*(1.-uNight);outgoingLight=mix(outgoingLight,wR,wF);}`;
+ if(uRY.y<.998){float hz=(1.-pSV)*.95;vec3 wN=mix(uStC,wR*mix(.16,.34,gPu),smoothstep(hz-.3,hz+.3,wV.y));wN/=1.+dot(wN,vec3(.33))*.6;wR=mix(wN,wR,uRY.y);}wR/=1.+dot(wR,vec3(.3))*(1.-uNight);outgoingLight=mix(outgoingLight,wR,wF);
+ /* drops bursting on the road: a short bright fleck, somewhere else each time */
+ if(wD<13.&&gG>.5){vec2 q=vWP.xz*3.3,i=floor(q);float t=uT*5.+h1(i)*9.,k=fract(t);vec2 o=vec2(h1(i+floor(t)),h1(i.yx+floor(t)+7.))*.7+.15;float l=length(fract(q)-o);outgoingLight+=mix(uFogC,vec3(.05),uNight)*uWet*step(.35,h1(i+floor(t)+3.))*(.07*smoothstep(.035,.0,abs(l-k*.16))*(1.-k)*(1.-k)+.09*smoothstep(.05,.02,l)*step(k,.18))*smoothstep(13.,4.,wD);}}`;
 
 /* ---------- the mirror: the scene seen from below the water, only while water (or a wet street) is in view ---------- */
 const Mirror = {

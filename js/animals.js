@@ -120,6 +120,24 @@ const ANIMALS = (() => {
     b.o = [0, -.583, .01]; dogHead(b); return b.join(['neck', 'foreleg', 'thigh', 'tail'], .03).geo();
   };
 
+  /* ---------- a street cat, sitting up with its tail round it, or lying with its paws in front ---------- */
+  const catHead = b => { const all = () => 1;
+    b.skin([[0, .318, .03, .034, .032, .034], [0, .326, .052, .051, .041, .044], [0, .326, .084, .054, .042, .046], [0, .32, .112, .043, .031, .038], [0, .312, .13, .026, .018, .025], [0, .309, .139, .012, .009, .012]], { name: 'head', seg: [9, 6], sub: [2, 1], skip: [4], head: all, pale: (x, y, z) => step(.1, .13, z) });
+    b.skin([[0, .318, .134, .004], [0, .318, .141, .006], [0, .316, .144, .003]], { name: 'nose', seg: [5, 3], sub: [1, 1], tag: NOSE, solid: 1, head: all });
+    for (const s of [-1, 1]) { b.skin([[s * .021, .334, .11, .003], [s * .025, .335, .115, .0085], [s * .029, .335, .117, .003]], { name: 'eye', seg: [5, 3], sub: [1, 1], tag: EYE, solid: 1, head: all });
+      b.skin([[s * .03, .35, .066, .024, .009], [s * .036, .372, .064, .015, .006], [s * .042, .397, .063, .002, .002]], { name: 'ear', leg: 1, seg: [5, 4], sub: [1, 1], head: all, ear: (x, y, z, l) => s * l, dark: () => .4 }); } };
+  const sitCat = fine => { const b = new Body(fine);
+    b.skin([[0, .05, -.135, .03, .03, .03], [0, .075, -.1, .07, .065, .07], [0, .105, -.045, .078, .08, .08], [0, .165, .005, .07, .074, .072], [0, .23, .03, .058, .06, .058], [0, .275, .042, .049, .05, .046], [0, .31, .052, .04, .036, .036]], { name: 'body', seg: [10, 7], sub: [2, 1], ridge: .15, breath: 1, pale: (x, y, z) => .8 * step(.05, .09, z), head: (x, y) => step(.24, .32, y) * .8 });
+    for (const s of [-1, 1]) { const X = x => s * x; b.skin([[X(.045), .075, -.1, .028, .045], [X(.062), .065, -.045, .034, .052], [X(.066), .038, .01, .023, .032], [X(.06), .016, .05, .014, .015], [X(.058), .012, .076, .008, .009]], { name: 'thigh', seg: [6, 4], sub: [1, 1] });
+      b.skin([[X(.028), .2, .062, .022, .026], [X(.029), .12, .084, .016, .018], [X(.029), .04, .09, .012, .014], [X(.029), .015, .098, .015, .02], [X(.029), 0, .102, .016, .022]], { name: 'foreleg', leg: 1, seg: [6, 4], sub: [1, 1], pale: (x, y) => step(.09, .03, y) }); }
+    b.skin([[0, .04, -.14, .014], [.05, .018, -.155, .013], [.1, .014, -.105, .012], [.118, .013, -.03, .011], [.105, .012, .04, .01], [.08, .01, .08, .003]], { name: 'tail', seg: [5, 4], sub: [2, 1], tail: (x, y, z, l) => step(.6, 1, l), dark: () => .4 });
+    catHead(b); return b.join(['foreleg', 'thigh'], .02).geo(); };
+  const lieCat = fine => { const b = new Body(fine);
+    b.skin([[0, .06, -.18, .028, .03, .03], [0, .075, -.145, .066, .06, .075], [0, .08, -.06, .08, .07, .08], [0, .08, .03, .074, .064, .08], [0, .092, .1, .06, .052, .075], [0, .112, .14, .047, .042, .055], [0, .124, .16, .036, .03, .034]], { name: 'body', seg: [10, 7], sub: [2, 1], ridge: .2, breath: 1, pale: (x, y) => step(.05, .02, y) });
+    for (const s of [-1, 1]) { const X = x => s * x; b.skin([[X(.045), .07, -.12, .03, .05], [X(.068), .055, -.07, .032, .05], [X(.072), .03, -.01, .02, .028], [X(.068), .013, .03, .012, .013]], { name: 'thigh', seg: [6, 4], sub: [1, 1] }); b.skin([[X(.035), .035, .09, .02, .026], [X(.03), .018, .16, .013, .015], [X(.028), .013, .205, .014, .013], [X(.028), .01, .225, .007, .007]], { name: 'foreleg', seg: [6, 4], sub: [1, 1], pale: (x, y, z) => step(.14, .2, z) }); }
+    b.skin([[0, .06, -.18, .014], [.05, .02, -.2, .013], [.1, .014, -.15, .012], [.12, .013, -.07, .011], [.115, .01, -.01, .003]], { name: 'tail', seg: [5, 4], sub: [2, 1], tail: (x, y, z, l) => step(.6, 1, l), dark: () => .4 });
+    b.o = [0, -.195, .075]; catHead(b); return b.join(['foreleg', 'thigh'], .02).geo(); };
+
   /* ---------- a pigeon, crouched on the sand on Low, up on two short legs otherwise ---------- */
   const pigeon = fine => {
     const b = new Body(fine), d = fine ? -.035 : -.055, head = (x, y, z) => step(.05, .11, z);
@@ -146,6 +164,12 @@ void aMove(inout vec3 p,inout vec3 n){float s=aSeed(),t=uT+s*97.,g=floor(aF.x+.0
   float c=cos(a),q=sin(a),e=cos(d),f=sin(d);p-=vec3(0.,uAt.xy);p=vec3(p.x*c+p.z*q,p.y,p.z*c-p.x*q);p=vec3(p.x,p.y*e-p.z*f,p.z*e+p.y*f);p+=vec3(0.,uAt.xy);
   n=vec3(n.x*c+n.z*q,n.y,n.z*c-n.x*q);n=vec3(n.x,n.y*e-n.z*f,n.z*e+n.y*f);}}
 `;
+  /* walking: only for those that go about (js/strays.js). aL: which leg, aG: where in the stride, how long it is. uWk: hip height, stride, height of a step, 1 = trot (legs in crossed pairs).
+     While a foot is down it goes back exactly as fast as the body goes on */
+  const MOVEW = 'attribute vec2 aG;attribute float aL;uniform vec4 uWk;' + MOVE.replace('{float s=aSeed()', `{if(aG.y>.001){float am=aG.y;
+  if(aL>.5){float o=uWk.w>.5?(aL<1.5||aL>3.5?0.:.5):(aL<1.5?.25:aL<2.5?.75:aL<3.5?0.:.5),u=fract(aG.x+o),D=uWk.w>.5?.55:.66,S=uWk.y*am,w=clamp((uWk.x-p.y)/uWk.x,0.,1.),z,l=0.;if(u<D)z=S*(D*.5-u);else{float q=(u-D)/(1.-D);z=mix(-S*D*.5,S*D*.5,q*q*(3.-2.*q));l=sin(q*3.14159)*uWk.z*min(am,1.3);}p.z+=z*w;p.y+=l*w*w;}
+  else p.y+=aF.y*sin(aG.x*12.566)*uWk.z*.12*min(am,1.)+(1.-aF.y)*sin(aG.x*12.566)*uWk.z*.06*min(am,1.);}
+ float s=aSeed()`);
   /* ---------- the coat ---------- */
   const COAT = `{vec3 c=diffuseColor.rgb,lp=vAP;float s=vAD.x,tg=vAD.y,s1=fract(s*7.13),s2=fract(s*13.71),s3=fract(s*29.3),dog=step(uAk.x,.5),ed=length(vWP-cameraPosition),nd=smoothstep(9.,2.5,ed)*uMQ,nm=smoothstep(30.,9.,ed)*uMQ,fs=mix(1.,1.7,dog);
  float hr=nd>0.?ns(vec2(vAU.x*120.,vAU.y*34.)*fs):.5,hm=nm>0.?ns(vec2(vAU.x*30.+7.,vAU.y*11.)*fs):.5;pA=vAM.z;
@@ -173,26 +197,47 @@ void aMove(inout vec3 p,inout vec3 n){float s=aSeed(),t=uT+s*97.,g=floor(aF.x+.0
  /* street dust: thick on the feet, thinner up to the belly, a little along the back */
  if(tg<2.5||tg>5.5){float hi=uAt.x<mix(.8,.3,dog)?mix(.24,.09,dog):mix(.62,.27,dog),du=smoothstep(hi,0.,lp.y)*(.25+.5*ns(lp.zy*21.+s*5.));if(uAk.x<1.5)c=mix(c,mDust*.85,min(du,.6)*(tg<.5?.8:.6));}
  diffuseColor.rgb=c;}`;
-  const look = (k, a) => { const uni = { uAk: { value: new THREE.Vector4(...k) }, uAt: { value: new THREE.Vector4(...a) } };
-    const mat = std({}, { key: 'fur', uni, vhead: MOVE + 'attribute vec3 aM;attribute vec2 aU;varying vec3 vAP,vAM;varying vec2 vAU;flat varying vec2 vAD;vec3 aPos;', vnorm: 'aPos=position;aMove(aPos,objectNormal);', vert: 'transformed=aPos;vAP=position;vAM=aM;vAU=aU;vAD=vec2(aSeed(),floor(aF.x+.01));',
+  const look = (k, a, wk) => { const MV = wk ? MOVEW : MOVE, uni = { uAk: { value: new THREE.Vector4(...k) }, uAt: { value: new THREE.Vector4(...a) } }; if (wk) uni.uWk = { value: new THREE.Vector4(...wk) };
+    const mat = std({}, { key: wk ? 'furw' : 'fur', uni, vhead: MV + 'attribute vec3 aM;attribute vec2 aU;varying vec3 vAP,vAM;varying vec2 vAU;flat varying vec2 vAD;vec3 aPos;', vnorm: 'aPos=position;aMove(aPos,objectNormal);', vert: 'transformed=aPos;vAP=position;vAM=aM;vAU=aU;vAD=vec2(aSeed(),floor(aF.x+.01));',
       fhead: 'uniform vec4 uAk,uAt;varying vec3 vAP,vAM;varying vec2 vAU;flat varying vec2 vAD;', frag: 'float bh=0.,aFz=0.;' + COAT, norm: 'if(bh>0.)wn=mBump(wn,bh);',
       /* light caught in the hair ends round the outline, in place of a plastic shine */
       last: 'outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*aFz*.45*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);' });
-    const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = s => { s.uniforms.uT = U.uT; Object.assign(s.uniforms, uni); s.vertexShader = 'uniform float uT;' + MOVE + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec3 aN=vec3(0.);aMove(transformed,aN);}'); }; shade.customProgramCacheKey = () => 'furshade';
+    const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = s => { s.uniforms.uT = U.uT; Object.assign(s.uniforms, uni); s.vertexShader = 'uniform float uT;' + MV + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec3 aN=vec3(0.);aMove(transformed,aN);}'); }; shade.customProgramCacheKey = () => wk ? 'furshadew' : 'furshade';
     return { mat, shade }; };
 
+  /* a goat: barrel on thin legs, short tail held up, hanging ears, horns swept back, a beard */
+  const standGoat = fine => {
+    const b = new Body(fine), all = () => 1, step3 = (x, y) => .5 * step(.3, .1, y);
+    b.skin([[0, .6, -.36, .03, .04, .05], [0, .6, -.32, .09, .1, .11], [0, .59, -.22, .12, .125, .15], [0, .575, -.08, .145, .13, .175], [0, .57, .08, .14, .135, .17], [0, .585, .2, .11, .135, .15], [0, .6, .28, .075, .1, .11], [0, .61, .315, .03, .04, .05]], { name: 'body', seg: [12, 8], sub: [2, 1], ridge: .3, breath: 1, pale: (x, y) => step(.5, .42, y) });
+    b.skin([[0, .62, .2, .075, .09, .11], [0, .7, .3, .062, .075, .085], [0, .79, .36, .05, .055, .06], [0, .86, .395, .042, .045, .045]], { name: 'neck', seg: [9, 7], sub: [2, 1], head: (x, y) => step(.62, .84, y) });
+    b.skin([[0, .905, .35, .025, .02, .025], [0, .91, .385, .05, .042, .05], [0, .89, .44, .047, .042, .052], [0, .86, .5, .036, .034, .042], [0, .832, .55, .031, .028, .034], [0, .82, .57, .02, .018, .02]], { name: 'head', seg: [9, 7], sub: [2, 1], head: all, dark: (x, y, z) => .6 * step(.5, .56, z) });
+    b.skin([[0, .826, .558, .02, .014], [0, .822, .575, .017, .013], [0, .82, .582, .007, .006]], { name: 'nose', seg: [6, 4], sub: [1, 1], tag: NOSE, solid: 1, head: all });
+    b.skin([[0, .815, .5, .016], [0, .77, .505, .014], [0, .725, .5, .003]], { name: 'beard', leg: 1, seg: [5, 4], sub: [1, 1], tag: TUFT, head: all });
+    for (const s of [-1, 1]) { const X = x => s * x, ft = s * .025;
+      b.skin([[X(.036), .905, .425, .004], [X(.046), .907, .43, .011], [X(.053), .907, .433, .005]], { name: 'eye', seg: [5, 3], sub: [1, 1], tag: EYE, solid: 1, head: all });
+      b.skin([[X(.04), .925, .375, .012, .014], [X(.075), .9, .372, .009, .024], [X(.095), .845, .378, .007, .026], [X(.1), .79, .385, .002, .006]], { name: 'ear', seg: [6, 4], sub: [1, 1], head: all, ear: (x, y, z, l) => s * l * .5, dark: () => .5 });
+      b.skin([[X(.022), .94, .385, .013], [X(.032), .99, .36, .011], [X(.045), 1.03, .315, .008], [X(.055), 1.045, .265, .002]], { name: 'horn', seg: [6, 4], sub: [2, 1], tag: HORN, solid: 1, head: all });
+      const L = (nm, z, top) => { b.skin([[X(.07), .6, z, .04, .06], [X(.082), .5, z, top, top * 1.35], [X(.085), .38, z + ft * .4, .024, .03], [X(.085), .3, z + ft, .021, .024], [X(.085), .12, z + ft, .014, .016], [X(.085), .05, z + ft + .004, .017, .02]], { name: nm, leg: 1, seg: [7, 5], sub: [1, 1], open1: 1, dark: step3 }); b.skin([[X(.085), .055, z + ft + .004, .018, .021], [X(.085), 0, z + ft + .012, .023, .03]], { name: 'hoof', leg: 1, seg: [7, 5], sub: [1, 1], tag: HOOF, solid: 1, open0: 1 }); }; L('foreleg', .2, .036); L('hindleg', -.24, .05); }
+    b.skin([[0, .67, -.33, .022, .014], [0, .72, -.37, .024, .013], [0, .76, -.385, .004, .004]], { name: 'tail', seg: [6, 4], sub: [1, 1], tail: (x, y, z, l) => l });
+    return b.join(['neck', 'foreleg', 'hindleg'], .04).geo();
+  };
+  /* which leg each corner belongs to: 1 left front, 2 right front, 3 left back, 4 right back */
+  const legs = g => { const n = g.attributes.position.count, L = new Float32Array(n), P = g.attributes.position; for (const q of g.userData.parts) if (/leg|hoof/.test(q.name)) { let z = 0; for (let i = q.a; i < q.b; i++) z += P.getZ(i); const f = z > 0 ? 1 : 3; for (let i = q.a; i < q.b; i++) L[i] = f + (P.getX(i) > 0 ? 0 : 1); } g.setAttribute('aL', new THREE.BufferAttribute(L, 1)); return g; };
   /* 48 animals of each kind from a few real coat colours, each a little lighter, darker or warmer than the next */
   const coats = (C, sd) => Array.from({ length: 48 }, (_, i) => { const c = lin(C[i * 5 % C.length]), k = .78 + .44 * hash(i * 3.7 + sd), w = (hash(i * 5.9 + sd) - .5) * .16; return c.setRGB(Math.min(1, c.r * k * (1 + w)), Math.min(1, c.g * k), Math.min(1, c.b * k * (1 - w))); });
-  const DOGC = coats(['#a87a4c', '#b98f60', '#2f2824', '#8a5a36', '#c7a77c', '#6b4a32', '#9c7146'], 1), COWC = coats(['#c9c0b0', '#8f5a3a', '#b3aa9b', '#4a342a', '#d2cabb', '#7a4a30', '#2c2624'], 7);
+  const DOGC = coats(['#a87a4c', '#b98f60', '#2f2824', '#8a5a36', '#c7a77c', '#6b4a32', '#9c7146'], 1), CATC = coats(['#b9824a', '#3a3632', '#a9a298', '#8a7a66', '#c9c0ae', '#26221f', '#b07a44'], 3), COWC = coats(['#c9c0b0', '#8f5a3a', '#b3aa9b', '#4a342a', '#d2cabb', '#7a4a30', '#2c2624'], 7);
   const KIND = {
     dog: { f: standDog, k: [0, .3, .018, .55], a: [.47, .24, .07, 9], col: DOGC, r: .14, cap: 40 }, dogl: { f: lieDog, k: [0, -.4, .018, .45], a: [.12, .22, .05, 6], col: DOGC, r: .14, cap: 40 },
-    cow: { f: standCow, k: [1, .3, .06, .32], a: [1.06, .5, .2, 3.1], col: COWC, r: .25, cap: 16 }, cowl: { f: lieCow, k: [1, .12, .06, .3], a: [.61, .4, .06, 2.2], col: COWC, r: .25, cap: 16 }
+    cow: { f: standCow, k: [1, .3, .06, .32], a: [1.06, .5, .2, 3.1], col: COWC, r: .25, cap: 16 }, cowl: { f: lieCow, k: [1, .12, .06, .3], a: [.61, .4, .06, 2.2], col: COWC, r: .25, cap: 16 },
+    cats: { f: sitCat, k: [0, .25, .01, .7], a: [.27, .05, .03, 4], col: CATC, r: .07, cap: 10 }, catl: { f: lieCat, k: [0, .2, .01, .6], a: [.09, .1, .03, 3], col: CATC, r: .07, cap: 10 }
   };
   /* the full shape close by, the plain one further off; Low has only the plain one */
   const near = () => tier === 'Low' ? 0 : 30;
   if (typeof Scatter !== 'undefined') for (const n in KIND) { const k = KIND[n], { mat, shade } = look(k.k, k.a), o = { col: k.col, low: 1 }; Scatter.def(n, [[k.f(true), mat, true]], 0, near, Math.min(k.cap, 16), o); Scatter.def(n + '1', [[k.f(false), mat, true]], near, near1(k.r), k.cap, { ...o, src: n }); for (const q of Scatter.K[n]) q.parts[0].customDepthMaterial = shade; }
+  const GOATC = coats(['#4a3a30', '#8a6a4c', '#c2b7a4', '#2c2724', '#6e4a34', '#a08a6c'], 11), W = [[0, .3, .018, .55], [.47, .24, .07, 9]];
+  const GO = { dog: { f: standDog, k: W[0], a: W[1], w: [.44, .62, .07, 1], col: DOGC }, cow: { f: standCow, k: [1, .3, .06, .32], a: [1.06, .5, .2, 3.1], w: [.98, 1.15, .09, 0], col: COWC }, goat: { f: standGoat, k: [0, .55, .018, .5], a: [.66, .25, .05, 11], w: [.57, .62, .06, 0], col: GOATC } };
   let bird = null;
-  return { KIND, Body, pigeonGeo: pigeon,
+  return { KIND, GO, walking(n, cap) { const G = GO[n], { mat, shade } = look(G.k, G.a, G.w), g = legs(G.f(tier !== 'Low')), A = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aG', A); const m = new THREE.InstancedMesh(g, mat, cap); m.setColorAt(0, new THREE.Color()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = shade; m.count = 0; m.aG = A; scene.add(m); return nearShade(m); }, Body, pigeonGeo: pigeon,
     /* the birds of Pigeon Hill: gives an instanced mesh its shape, its look and a number per bird */
     birds(im) { bird = bird || { g: pigeon(tier !== 'Low'), m: look([2, 1.15, 0, .5], [.11, .03, 0, 0]).mat }; im.geometry = bird.g; im.material = bird.m; const c = new THREE.Color(); for (let i = 0; i < im.count; i++) im.setColorAt(i, c.setRGB(hash(i * 1.3), hash(i * 2.9), hash(i * 4.1))); }
   };

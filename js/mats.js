@@ -11,7 +11,43 @@ vec3 mFade(vec3 c,float k){float l=mLum(c);return mix(c,vec3(l)*vec3(1.05,1.,.92
 const vec3 mDust=vec3(.31,.262,.2);
 `,
   /* for materials that carry the wall pictures (tW). Layers 4 and 5 are evened-out photographs of bleached and flaking plaster: .214 means no change */
-  wall: `/* a painted wall that has stood through years of sun and rain. u metres along and up from the ground, top metres down from its upper edge, sd its own number, age 0..1 */
+  wall: `
+/* noise read from a small picture: one look-up where ns works out four dice. Walls ask for it a dozen times a pixel */
+#if NUM_DIR_LIGHT_SHADOWS < 2 || defined(NQH)
+#define nq ns
+#else
+uniform sampler2D tNq;float nq(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return textureLod(tNq,(i+f+.5)/256.,0.).r;}
+#endif
+/* bare concrete cast between boards. u metres along and up, top metres down from its upper edge, ft metres up from the road beside it, sd its own number.
+   pt 0 bare, 1 painted (kerb bands): the paint is chipped down to the concrete. bd 0 no board marks */
+vec3 mConc(vec3 c,vec2 u,float top,float ft,float sd,float pt,float bd,inout float rg){
+ float px=max(fwidth(u.x)+fwidth(u.y),.0005),a=nq(u*.23+sd*7.),b=nq(u*.93+sd*3.),n=nq(u*6.1+sd);
+ float g=texture(tW,vec3(u*vec2(.31,-.31)+sd*3.,0.)).g/.37,k=u.y/.17,bi=floor(k),bf=fract(k),bq=(u.x+h1(vec2(bi,sd*9.+3.))*2.4)/2.4,fd=bd*(1.-smoothstep(.02,.09,px));
+ vec3 r=mix(vec3(.262,.246,.216),c,pt>.5?0.:.75)*mix(vec3(1.),vec3(1.04,1.,.93),a);
+ r*=(.78+.26*a+.16*b)*(g*.6+.4);r*=1.+fd*.17*(h1(vec2(bi,floor(bq)+sd))-.5);
+ r*=1.-fd*.24*smoothstep(.09+px*5.,.02,min(bf,1.-bf))*(.4+.6*b);r*=1.-fd*.2*step(.494,abs(fract(bq)-.5));
+ /* pin holes and honeycombing where the mix did not run in */
+ r*=1.-.45*uMQ*smoothstep(.8,.84,nq(u*27.+sd*4.)*.75+b*.25)*(1.-smoothstep(.01,.03,px));
+ float sc=0.;if(pt>.5){ /* paint knocked off in crisp chips of a few centimetres: along the foot, the top edge and the ends of each block, seldom in the middle. Then thin black tyre lines, a metre or two long */
+  float lo=max(smoothstep(.22,0.,ft),max(.7*smoothstep(.08,0.,top),.6*smoothstep(.07,0.,abs(fract(u.x+.5)-.5)))),v=nq(u*13.+sd*5.)*.55+nq(u*31.+sd*9.)*.3+b*.15,th=.84-.27*lo,fr0=smoothstep(.02,.07,px);
+  float ch=mix(smoothstep(th,th+.012+px*4.,v),.02+.28*lo,fr0);vec3 q=mFade(c,.12)*(.8+.22*b)*(.82+.18*g);q=q*.86+mDust*.05;q*=1.-.3*smoothstep(th-.05,th,v)*(1.-fr0);r=mix(q,r,ch);
+  sc=smoothstep(.71,.735+px*3.,nq(vec2(u.x*.6+sd*5.,u.y*43.)))*smoothstep(.36,.44,nq(vec2(u.x*2.9+sd,u.y*6.)))*smoothstep(.1,.16,ft)*smoothstep(.66,.56,ft)*(1.-fr0*.7);}
+ /* a wall poured three metres at a time: a dark joint, the damp that creeps out of it */
+ float jd=1.5-abs(fract(u.x/3.)-.5)*3.;r*=1.-.62*smoothstep(.016+px,.004,jd)-.2*smoothstep(.22,0.,jd)*b;
+ /* rain from the top edge, black where it always runs */
+ float s=nq(vec2(u.x*4.1+sd*50.,u.y*.17)),s2=nq(vec2(u.x*1.2+sd*9.,u.y*.09+4.)),w=smoothstep(.46,.84,s*.45+s2*.55)*exp(-max(top,0.)*.9)+.42*exp(-abs(top-.03)*9.)*smoothstep(.25,.6,b);
+ /* soot thrown up by the traffic, and long black rubs of tyres and bumpers */
+ w+=.62*smoothstep(.62,0.,ft+(b-.5)*.5);float rb=nq(vec2(u.x*.7+sd*5.,u.y*17.))*.55+nq(vec2(u.x*.27+sd,3.))*.5;w+=.8*(1.-pt)*smoothstep(.64,.68,rb)*smoothstep(.14,.24,ft)*smoothstep(.66,.46,ft);
+ /* under a deck the water comes through at the joints and draws the soot out in thin streaks */
+ if(ft>8.5){float ln=nq(vec2(u.y*3.7+sd*20.,floor(u.x/3.+.5)*3.1));ln=.2+1.7*ln*ln;w+=.95*smoothstep(ln,ln*.2,jd)*smoothstep(.4,.62,nq(vec2(u.y*12.+sd,u.x*.3)));}
+ /* a square of grey paint over old bills */
+ vec2 rp=vec2(u.x/5.3+sd*3.,.5),ri=floor(rp);float rh=h1(ri+sd*17.);if(rh<.3&&pt<.5){vec2 q=vec2(fract(rp.x)*5.3,ft)+(n-.5)*.07;r=mix(r,vec3(.3,.29,.265)*(.85+.2*b),.7*step(.4,q.x)*step(q.x,1.5+rh*5.)*step(.3,q.y)*step(q.y,1.15+rh));}
+ r=mix(r,r*vec3(.3,.29,.265)+vec3(.004),clamp(w,0.,.92)*.8);r=mix(r,mDust*.8,.45*smoothstep(.2,0.,ft+(n-.5)*.15));r=mix(r,vec3(.014,.013,.012),sc*.8);rg=.9;return r;}
+/* three houses in eight have the lowest metre painted darker, against splashes. It peels in crisp flakes, most near the ground */
+vec3 mDado(vec3 c,vec2 u,float sd){float k=fract(sd*41.3),h=.95+.3*fract(sd*7.9);if(k<.62||u.y>h+.01)return c;
+ float v=nq(u*vec2(4.3,6.1)+sd*9.)*.6+nq(u*17.)*.27+nq(u*47.)*.13;vec3 d=k<.75?c*vec3(.46,.4,.36):k<.88?vec3(.2,.075,.055):vec3(.23,.235,.22);
+ return mix(mix(d,c*.8+.05,.12),c*.92,max(smoothstep(.65-.1*smoothstep(.5,0.,u.y),.662-.1*smoothstep(.5,0.,u.y),v),smoothstep(h-.012,h,u.y)))*(1.-.35*smoothstep(.03,.015,abs(u.y-h+.02)));}
+/* a painted wall that has stood through years of sun and rain. u metres along and up from the ground, top metres down from its upper edge, sd its own number, age 0..1 */
 /* Shade shows every cloudy patch two to three times as strongly as sun does, and pale paint hits the .68 ceiling below, so patches used to change hue as well.
    So a wall has a calmer colour for sky light. mCl: how much the cloudy pictures have changed the colour so far (a caller may start it off).
    mSh: calm colour over full colour; engine.js lays it on the sky light where the sun does not reach. Streaks, damp and dust stay in both */
@@ -19,7 +55,7 @@ vec3 mCl=vec3(1.),mSh=vec3(1.);
 vec3 mWall(vec3 c,vec2 u,float top,float sd,float age,inout float rg){
  /* Besant Nagar (the box in bn-kit.js) is repainted every few years: far less patching and staining there */
  float bn=step(-700.,vWP.x)*step(vWP.x,650.)*step(3900.,vWP.z)*step(vWP.z,5450.),pk=1.-bn*(1.-smoothstep(.45,.75,age))*.72;age*=mix(1.,.6,bn*(1.-smoothstep(.5,.8,age)));
- float a=ns(u*.17+sd*13.),b=ns(u*.61+sd*5.),n=ns(u*2.7+sd*9.);
+ float a=nq(u*.17+sd*13.),b=nq(u*.61+sd*5.),n=nq(u*2.7+sd*9.);
  {float m=max(c.r,max(c.g,c.b));c=mFade(c,min(.06+.2*a+.1*age+.14*smoothstep(.72,.97,1.-min(c.g,c.b)/max(m,.001))*smoothstep(.04,.15,m),.8));}float tn=.9+.22*a+.18*b;c*=tn;mCl*=tn;
  /* each wall has the stain pictures its own way: turned left or right, larger or smaller, drawn out here and there, strong on one stretch and nearly gone on the next */
  float v1=fract(sd*13.7+.31),v2=fract(sd*29.3+.17),bl=mix(.2,1.35,smoothstep(.3,.68,a*.65+b*.35))*(.5+.6*v2);vec2 uq=vec2(v1<.5?u.x:-u.x,-u.y)+vec2(a*1.5+v2*5.,b*.35-a*1.1);
@@ -28,11 +64,11 @@ vec3 mWall(vec3 c,vec2 u,float top,float sd,float age,inout float rg){
  vec2 rp=(u+vec2(sd*31.,0.))/vec2(4.7,3.2),ri=floor(rp),rf=fract(rp);float rh=h1(ri+sd*17.);
  if(rh<.16*age+.04){vec2 lo=vec2(.08+rh*2.,.1),hi=vec2(.55+rh*2.2,.62+rh*2.);rf+=(n-.5)*.03;float k=step(lo.x,rf.x)*step(rf.x,hi.x)*step(lo.y,rf.y)*step(rf.y,hi.y);c=mix(c,mix(mFade(c,.5)*1.16,vec3(.4,.38,.34),step(.11,rh)*.6),k*.7);}
  /* rain runs: from the parapet, and from under every sill */
- float s1=ns(vec2(u.x*4.3+sd*50.,u.y*.16)),s2=ns(vec2(u.x*1.15+sd*7.,u.y*.1+3.)),s3=uMQ>.5?ns(vec2(u.x*13.+sd*3.,u.y*.35)):s1;
+ float s1=nq(vec2(u.x*4.3+sd*50.,u.y*.16)),s2=nq(vec2(u.x*1.15+sd*7.,u.y*.1+3.)),s3=uMQ>.5?nq(vec2(u.x*13.+sd*3.,u.y*.35)):s1;
  float run=smoothstep(.5,.9,s1*.4+s3*.12+s2*.56),fy=fract(u.y/3.2)*3.2;
  float w=run*.75*exp(-max(top,0.)*.55);
  /* damp: a soft dark band below the roof edge and on the wall under the sunshades, in places */
- w+=(.18+.5*smoothstep(.35,.75,b))*exp(-abs(top-.05)*1.7)+.4*smoothstep(.4,.75,ns(vec2(u.x*.55+sd*9.,floor(u.y/3.2)*5.1)))*smoothstep(2.05,2.4,fy)*smoothstep(2.62,2.44,fy);if(run>0.&&fy<.95&&u.y>=1.6)w+=run*.9*smoothstep(.95,.75,fy)*exp((fy-.9)*1.3)*smoothstep(.4,.62,ns(vec2(u.x*.8+sd*21.,floor(u.y/3.2)*3.7)));
+ w+=(.18+.5*smoothstep(.35,.75,b))*exp(-abs(top-.05)*1.7)+.4*smoothstep(.4,.75,nq(vec2(u.x*.55+sd*9.,floor(u.y/3.2)*5.1)))*smoothstep(2.05,2.4,fy)*smoothstep(2.62,2.44,fy);if(run>0.&&fy<.95&&u.y>=1.6)w+=run*.9*smoothstep(.95,.75,fy)*exp((fy-.9)*1.3)*smoothstep(.4,.62,nq(vec2(u.x*.8+sd*21.,floor(u.y/3.2)*3.7)));
  w+=.16*smoothstep(.55,.85,s1*.6+s2*.5);
  c=mix(c,c*vec3(.36,.345,.31)+vec3(.006),clamp(w,0.,1.)*(.45*mix(.5,1.,pk)+.5*age));
  /* wet foot of the wall: black-green algae, then a splash of road dust */
@@ -85,7 +121,7 @@ MATS.board = (rg, k = .06) => `{vec2 bq=vec2(vWP.x+vWP.z,vWP.y);pR=${rg};float b
 /* carved or printed stone: the picture's own lights and darks become relief */
 MATS.relief = (h, rg) => ({ frag: `float bh=mLum(diffuseColor.rgb)*${h}*uMQ;pR=${rg};diffuseColor.rgb=mFade(diffuseColor.rgb,.18)*(.84+.3*ns(vec2(vWP.x+vWP.z,vWP.y)*.35));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.4,.35),.6*smoothstep(.5,.8,ns(vec2((vWP.x+vWP.z)*3.1,vWP.y*.2))*.6+ns(vWP.xy*.7)*.45));diffuseColor.rgb=mSettle(diffuseColor.rgb,wn.y,vWP.xz,.4,pR);`, norm: 'wn=mBump(wn,bh);' });
 MATS.head += MATS.tail;
-Object.assign(U, MATS.U);
+Object.assign(U, MATS.U, { tNq: U.tNz });
 
 /* What hand-built things are made of. Maker parts carry a number in the spare range of their glow value: 100 + kind.
    0 stone, plaster or concrete, 1 painted metal, 2 bare steel, 3 glass, 4 wood, 5 plastic or rubber, 6 brass, 7 leaf, 8 clay */

@@ -1,6 +1,6 @@
 /* Besant Nagar: trees. Every tree here stands where the canopy map shows one (tools/bn_trees.py writes the list at the foot of this file).
    world.js calls BNT.skip so the city's own scattered trees stay out of this area, and BNT.plant once per block to put ours in.
-   Also here: the square of earth round a kerb tree, white and red painted trunks, fallen copper pod and gulmohar petals, bougainvillea on compound walls. */
+   Also here: the square of earth round a kerb tree, fallen copper pod and gulmohar petals, bougainvillea on compound walls. */
 const BNT = {
   by: null, on: 0, n: 0, young: 1,      /* young: 0 leaves out the guessed saplings in the bare stretches */
   inside: (x, z) => x >= BNT_D.x0 && x < BNT_D.x1 && z >= BNT_D.z0 && z < BNT_D.z1,
@@ -24,12 +24,11 @@ const BNT = {
         /* a kerb tree: something to bump into, bare earth in a brick square, leaves in the gutter */
         solid2(cols, x, z, .5, .5, 0); const r = nearRoad(x, z, 0, 5, 0); if (!r || r.out > 2.6) continue;
         const e = r.e, l = Math.hypot(r.dx, r.dz) || 1, dx = r.dx / l, dz = r.dz / l, px = e.x[r.k] + r.dx * r.t, pz = e.z[r.k] + r.dz * r.t, sd = (x - px) * -dz + (z - pz) * dx > 0 ? 1 : -1, nx = -dz * sd, nz = dx * sd, q = H(x * 1.7 + z * 2.3), tr = (TREES[m].tr || .2) * w;
-        const ry = Math.atan2(dx, dz), top = gh > .03 ? gh + .012 : .012, ex = px + nx * (e.w / 2 + .04), ez = pz + nz * (e.w / 2 + .04);
+        const ry = Math.atan2(dx, dz), top = gh > .03 ? gh + .012 : .012;
         if (wh === 6) { if (q < .62) put('bnguard', x, gh, z, ry + q * 9, 1, .9 + H(q * 31) * .25, lean * .5); if (gh > .03 && e.wk && patchAt) patchAt(x, gh + (e.dy || 0) + .009, z, dx, dz, Math.min(.4, r.out - .2), .4, -4); continue; }
         if (gh > .03 && r.out > .6) { put(q < .6 ? 'bnpit' : 'bnpit2', x, gh, z, ry, Math.min(1.25, Math.max(.8, tr * 2.2 + .35)), 1); }
         else if (gh > .03 && e.wk && patchAt) patchAt(x, gh + (e.dy || 0) + .009, z, dx, dz, Math.min(.55, r.out - .2), .6, -4);
-        if (H(q * 91) < .3 && !TREES[m].palm) put('bnband', x, gh, z, yaw, tr * 1.22, 1, lean);
-        if (q < .85) { put('leaves', ex, top, ez, Math.atan2(-nz, nx), 1, 1); put('leavesr', px + nx * (e.w / 2 + .02), .01, pz + nz * (e.w / 2 + .02), Math.atan2(-nz, nx), 1, 1); }
+        if (q < .85) put('leaves', x, top, z, q * 40, 1, 1); if (q < .6) { put('leavesr', px + nx * (e.w / 2 + .02), .01, pz + nz * (e.w / 2 + .02), Math.atan2(-nz, nx), 1, 1); }
         if (kind === 'copper_pod' || kind === 'gulmohar') { const f = kind === 'gulmohar' ? 'bnfr' : 'bnfy', a = Math.atan2(-nz, nx); put(f, px + nx * (e.w / 2 + .02), .014, pz + nz * (e.w / 2 + .02), a, 1, 1); if (gh > .03) put(f, x + nx * .2, top + .004, z + nz * .2, a + 3.1416, .3, 1); }
       }
       /* bougainvillea spilling over compound walls: about one wall in nine, on the street side */
@@ -79,7 +78,6 @@ if (BN.preview) {
 } else {
   const near = k => () => viewR * k, G = f => mkGeo(f);
   Scatter.def('bnpit', [[G(m => BNT.pit(m, 0)), propMat, false]], 0, near(.1), 70, { low: 1 }); Scatter.def('bnpit2', [[G(m => BNT.pit(m, 1)), propMat, false]], 0, near(.1), 50, { low: 1 });
-  Scatter.def('bnband', [[G(m => BNT.band(m)), propMat, false]], 0, near(.16), 60, { low: 1 }); Scatter.K.bnband[0].lean = 1;
   Scatter.def('bnguard', [[G(m => BNT.guard(m)), propMat, true]], 0, near(.1), 60, { low: 1 }); Scatter.K.bnguard[0].lean = 1;
   Scatter.def('bnfy', [[G(m => BNT.petals(m, BNT_FY)), propMat, false]], 0, near(.09), 60, { low: 1 }); Scatter.def('bnfr', [[G(m => BNT.petals(m, BNT_FR)), propMat, false]], 0, near(.09), 40, { low: 1 });
   /* real twigs close by, fewer and bigger further off */ for (const [n, C, c, sd] of [['bnbg', ['#d62f86', '#e0529c', '#c2266f', '#dd3f92'], 90, 11], ['bnbg2', ['#c2266f', '#cf6a92', '#b8327a', '#d9a6b4'], 50, 29]]) { Scatter.def(n, [[creeperGeo(100, 1.1, C, 2.4, .95, sd), sprigMat, true]], 0, near(.075), 14, { low: 1 }); Scatter.def(n + 'm', [[creeperGeo(48, 1.4, C, 2.4, .95, sd), sprigMat, true]], near(.075), near(.13), 30, { low: 1, src: n }); Scatter.def(n + 'f', [[creeperGeo(22, 1.9, C, 2.4, .95, sd), sprigMat, false]], near(.13), near(.24), c, { low: 1, src: n }); }

@@ -1,0 +1,57 @@
+/* Where animals rest: a dog or a cow under a tree, a dog by a tea stall, cats on compound walls, beside parked cars and watching the fish stall.
+   Worked out for one finished block at a time and added to its own list of things, so they are drawn (and left out far off) with the dogs already there */
+const RESTS = {
+  t: 1, TREE: ['banyan', 'rain', 'gul', 'neem', 'almond', 'pungai'], n: { dogl: 0, cowl: 0, cats: 0, catl: 0 },
+  /* r: room round each of the points u metres along its body */
+  free(it, x, z, yaw, U, r) { const y = groundH(x, z), s = Math.sin(yaw), c = Math.cos(yaw); for (const u of U) { const a = x + s * u, b = z + c * u; if (onRoad(a, b, null, r + .25) || !clearSpot(a, b, r) || riverY(a, b) <= -.1 || Math.abs(groundH(a, b) - y) > .03) return false; } for (const n in it) { const f = FOOT[n]; if (!f || n === 'kept') continue; const A = it[n]; for (let i = 0; i < A.length; i += 7) if (A[i + 5] && A[i + 1] < 1 && Math.abs(A[i] - x) < 4 && Math.abs(A[i + 2] - z) < 4 && Math.hypot(A[i] - x, A[i + 2] - z) < f * .8 + r) return false; } return !GROUPS.taken(x, z, r + .35); },
+  put(it, t, x, y, z, yaw, s) { const A = it[t] = it[t] || []; A.push(x, y, z, yaw, s, s, Math.abs(x * 7.3 + z * 3.1) * 10 % 48 | 0); this.n[t]++; Scatter.dirty = true; return A.length - 7; },
+  dog(it, cols, x, z, yaw) { const i = this.put(it, 'dogl', x, groundH(x, z), z, yaw, .95), A = it.dogl; soft(cols, x, z, .38, .76, yaw, { k: 'bike', i: 0, it: { get 0() { return A[i]; }, set 0(v) { A[i] = v; }, get 2() { return A[i + 2]; }, set 2(v) { A[i + 2] = v; }, get 3() { return A[i + 3]; }, set 3(v) { A[i + 3] = v; }, 5: -1 } }); },
+  plan(key, g) {
+    const it = g.userData.items, cols = colliders.get(key); let dogs = 0, cows = 0, cat = 0, all = 0; if (!it || !cols) return;
+    /* in the shade of a big tree, near enough to a street to be seen */
+    for (const T of this.TREE) { const A = it[T]; if (A) for (let i = 0; i < A.length && dogs + cows < 4; i += 7) { const x = A[i], z = A[i + 2], h = hash(x * .37 + z * 1.7); if (h > .3 || !A[i + 5]) continue; const R = nearRoad(x, z, 0, 5, 1); if (!R || R.out > 9 || elevated(R.e)) continue; const cow = h < .05 && cows < 1 && R.e.c > 1, tr = (TREES[T].tr || .3) * A[i + 4] + (cow ? .85 : .5);
+      if (!cow && dogs > 2) continue; for (let k = 0; k < 5; k++) { const a = h * 90 + k * 1.3, r = tr + hash(h + k) * .5, X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r, yaw = a + 1.57 + (hash(h * 7 + k) - .5) * .5; if (!this.free(it, X, Z, yaw, cow ? [-.8, 0, .8] : [-.25, .3], cow ? .45 : .26)) continue; if (cow) { this.put(it, 'cowl', X, groundH(X, Z), Z, yaw, .92); solid2(cols, X, Z, .7, 1.9, yaw); cows++; } else { this.dog(it, cols, X, Z, yaw); dogs++; } break; } } }
+    for (const T of ['tea', 'fish']) { const A = it[T]; if (A) for (let i = 0; i < A.length; i += 7) { if (!A[i + 5]) continue; const x = A[i], z = A[i + 2], h = hash(x * 1.9 + z * .7), s = Math.sin(A[i + 3]), c = Math.cos(A[i + 3]), n = T === 'fish' ? 2 : h < .4 ? 1 : 0; for (let j = 0; j < n; j++) for (let k = 0; k < 4; k++) { const f = .75 + hash(h + k) * .7, l = (j ? 1 : -1) * (.7 + hash(h * 3 + k) * .7), X = x + s * f + c * l, Z = z + c * f - s * l;
+      if (T === 'tea') { const yaw = h * 50; if (dogs < 5 && this.free(it, X, Z, yaw, [-.25, .3], .26)) { this.dog(it, cols, X, Z, yaw); dogs++; break; } } else if (this.free(it, X, Z, 0, [0], .14)) { this.put(it, j && h < .5 ? 'catl' : 'cats', X, groundH(X, Z), Z, Math.atan2(x - X, z - Z) + (h - .5) * .5, .92 + h * .16); break; } } } }
+    if (tier !== 'Low') { const A = it.pcar; if (A) for (let i = 0; i < A.length && cat < 2; i += 7) { const x = A[i], z = A[i + 2], h = hash(x * .9 + z * 2.3); if (h > .16 || !A[i + 5]) continue; /* half under the sill, looking out, on the side away from the traffic */ for (const s of [1, -1]) { const nx = Math.cos(A[i + 3]) * s, nz = -Math.sin(A[i + 3]) * s, l = (h * 60 % 1 - .5) * 1.5, X = x + nx * .8 - nz * l, Z = z + nz * .8 + nx * l; if (onRoad(X, Z, null, .25) || onRoad(X + nx * .4, Z + nz * .4, null, .1) || !clearSpot(X + nx * .42, Z + nz * .42, .16) || Math.abs(groundH(X, Z) - groundH(X + nx * .2, Z + nz * .2)) > .02) continue; this.put(it, 'catl', X, groundH(X, Z), Z, Math.atan2(nx, nz), .95); cat++; break; } } }
+    for (const b of cols) { if (all > 1) break; const s = b.soft; if (!s || s.k !== 'wall' || b.gone || !s.L || !s.L.top) continue; const p = b.p, x = (p[0] + p[4]) / 2, z = (p[1] + p[5]) / 2, h = hash(x * 1.1 + z * 1.9); if (h > .07) continue; const R = nearRoad(x, z, 0, 5, 1); if (!R || R.out > 12) continue; let ux = p[2] - p[0], uz = p[3] - p[1]; if (Math.hypot(ux, uz) < .6) { ux = p[4] - p[2]; uz = p[5] - p[3]; } const l = Math.hypot(ux, uz) || 1, u = (h * 300 % 1 - .5) * Math.max(0, l - 1), lie = h * 90 % 1 < .5, t = lie ? 'catl' : 'cats', X = x + ux / l * u, Z = z + uz / l * u, face = Math.atan2(R.e.x[R.k] + R.dx * R.t - X, R.e.z[R.k] + R.dz * R.t - Z);
+      s.L.push([it[t] = it[t] || [], this.put(it, t, X, s.L.top, Z, lie ? Math.atan2(ux, uz) + (h * 900 % 1 < .5 ? Math.PI : 0) : face, .95)]); all++; }
+  },
+  tick(dt) { if ((this.t -= dt) > 0) return; this.t = .3; for (const [k, g] of chunks) if (!g.userData.rest && g.userData.items && colliders.has(k) && GROUPS.at.has(k) && Math.abs(g.userData.x - P.x) < CH * .5 + 120 && Math.abs(g.userData.z - P.z) < CH * .5 + 120) { g.userData.rest = 1; this.plan(k, g); return; } }
+};
+/* Dogs, goats and now and then a cow that go about: slowly along the edge of a street, a stop to look and sniff, on again. A dog may trot beside the rider for a few metres.
+   A handful near the rider, never in the lanes. Those that lie or stand for good are in the street blocks (js/animals.js draws both) */
+const STRAYS = {
+  L: [], m: {}, SIZE: { dog: [.4, .2, .8], goat: [.45, .22, .7], cow: [1.05, .42, .5] }, /* half length, half width, usual speed */
+  make() { for (const [n, k] of [['dog', 6], ['goat', 3], ['cow', 2]]) { this.m[n] = ANIMALS.walking(n, k); for (let i = 0; i < k; i++) { const z = this.SIZE[n]; this.L.push({ n, i, on: false, x: 0, z: 0, y: 0, X: 0, Z: 0, r: z[1] + .05, yaw: 0, ph: hash(i * 3.7), am: 0, v: 0, go: 0, tm: 0, lk: 0, run: 0, rest: 0, col: ANIMALS.GO[n].col[(i * 11 + n.length * 7) % 48], sl: [], bad: 0, sc: n === 'cow' ? .92 : .9 + hash(i * 5.1) * .15 }); } } },
+  free(p, s, o) { const a = besideAt(p, s, p.side * o); return !solidBy(p, a.x, a.z, this.SIZE[p.n][1] + .08); },
+  place(p) {
+    if (Math.random() > .25) return; const a = rnd(6.283), r = p.init ? rnd(55, 105) : rnd(9, 90), x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; p.init = 1; const R = nearRoad(x, z, 0, 5, 0); if (!R) return; const e = R.e; if (e.out || e.bw || e.br || elevated(e) || e.c < (p.n === 'cow' ? 2 : 1) || e.c > 4 || e.len < 30) return;
+    const c = endPad(e), hl = this.SIZE[p.n][0]; if (e.len - c[0] - c[1] < 10) return; p.e = e; p.side = e.ow && e.c <= 2 ? -1 : pick([1, -1]); p.d = pick([1, -1]); p.s = clamp(R.s, c[0] + 1, e.len - c[1] - 1); p.want = e.w / 2 + (e.c < 3 ? .75 : .4) + this.SIZE[p.n][1]; p.o = p.to = p.want; const q = besideAt(p, p.s, p.side * p.o); p.x = q.x; p.z = q.z; solidsBy(p, 7, true); p.sx = p.x; p.sz = p.z;
+    if (!this.free(p, p.s, p.o) || !this.free(p, p.s + hl, p.o) || !this.free(p, p.s - hl, p.o) || decksAt(p.x, p.z).some(d => d.d < d.hw + .5 && d.h > .15 && d.h < 2.3) || r < 100 && inView(p.x, p.z) && p.was) return; for (const o of this.L) if (o.on && Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 5) return;
+    p.was = 1; p.y = e.c < 3 ? groundH(p.x, p.z) : e.py || 0; p.yaw = Math.atan2(_g.dx * p.d, _g.dz * p.d); p.on = true; p.go = hash(p.s) < .5 ? 1 : 0; p.tm = rnd(2, 9); p.run = p.bad = p.am = p.v = 0; p.lk = 0;
+  },
+  step(p, dt) {
+    const Z = this.SIZE[p.n], dx = P.x - p.x, dz = P.z - p.z, dP = Math.hypot(dx, dz); if (dP > 125 || p.bad > 6 && !inView(p.x, p.z)) { p.on = false; return; }
+    if ((p.tm -= dt) <= 0) { p.go = p.go ? 0 : 1; p.tm = p.go ? rnd(5, 14) : rnd(3, p.n === 'cow' ? 14 : 8); } p.rest -= dt;
+    /* a dog runs along with a rider who goes by at an easy pace, then thinks better of it */
+    if (p.n === 'dog') { const v = Math.abs(P.sp); if (p.run > 0) { p.run -= dt; if (v < 1 || dP > 14) p.run = 0; if (p.run <= 0) { p.rest = rnd(15, 40); p.go = 0; p.tm = rnd(3, 6); } } else if (p.rest <= 0 && dP < 8 && v > 2 && v < 9 && Math.random() < dt * .9) { besideAt(p, p.s, p.side * p.o); const f = _g.dx * P.fx + _g.dz * P.fz; if (Math.abs(f) > .7) { p.d = f > 0 ? 1 : -1; p.run = rnd(3, 6); } } }
+    let want = p.run > 0 ? clamp(Math.abs(P.sp), 1.8, 4.4) : p.go ? Z[2] : 0; if ((p.lk -= dt) <= 0) {
+      p.lk = p.run > 0 ? .15 : .4; if (Math.abs(p.sx - p.x) + Math.abs(p.sz - p.z) > 3) { solidsBy(p, 7, true); p.sx = p.x; p.sz = p.z; }
+      const c = endPad(p.e), s = p.s + p.d * (Z[0] + .5 + p.v * .4); let ok = s > c[0] && s < p.e.len - c[1]; if (ok) { ok = false; for (let i = 0; i < 6; i++) { const o = i ? i === 1 ? p.o : p.want + (i & 1 ? -.25 : .4) * (i >> 1) : p.want; if (o < p.e.w / 2 + Z[1] + .08) continue; if (this.free(p, s, o) && this.free(p, p.s + p.d * Z[0], o)) { p.to = o; ok = true; break; } } }
+      p.shut = !ok; if (ok) p.bad = Math.max(0, p.bad - .2); else { p.run = 0; if (p.v < .15) { p.d *= -1; p.bad++; } }
+      p.held = 0; for (const w of walkers) if (w.on && Math.abs(w.x - p.x) < 2 && Math.abs(w.z - p.z) < 2) { const f = (w.x - p.x) * Math.sin(p.yaw) + (w.z - p.z) * Math.cos(p.yaw); if (f > 0 && f < Z[0] + .7) p.held = 1; }
+    }
+    if (p.shut || p.held || dP < P.L / 2 + Z[0] + .25 && p.run <= 0) want = 0; p.v += clamp(want - p.v, -dt * 4, dt * 1.8); if (p.v < .02) p.v = 0;
+    const ox = p.x, oz = p.z, k = Math.min(p.v * dt * .4, dt * .5); p.s += p.d * p.v * dt; p.o += clamp(p.to - p.o, -k, k); const a = besideAt(p, p.s, p.side * p.o); let l = Math.hypot(a.x - ox, a.z - oz), q = 1; if (l > p.v * dt * 1.6 + .002) { q = (p.v * dt * 1.6 + .002) / l; l *= q; } p.x += (a.x - p.x) * q; p.z += (a.z - p.z) * q;
+    /* turns only while it walks, so no foot is dragged round */
+    let y = Math.atan2(_g.dx * p.d, _g.dz * p.d) - p.yaw; y = Math.atan2(Math.sin(y), Math.cos(y)); const t = Math.max(p.v, Math.abs(y) > .5 ? .35 : 0) / Z[0] * dt; p.yaw += clamp(y, -t, t); l += Math.abs(clamp(y, -t, t)) * Z[0] * .5;
+    p.am += ((l > dt * .05 ? clamp(.75 + p.v / Z[2] * .25, .6, p.n === 'dog' ? 1.7 : 1.1) : 0) - p.am) * Math.min(1, dt * 7); if (p.am > .02) p.ph = (p.ph + Math.min(l / (ANIMALS.GO[p.n].w[1] * p.sc * Math.max(p.am, .45)), dt * 4)) % 1;
+    p.y = lerp(p.y, p.e.c < 3 ? groundH(p.x, p.z) : p.e.py || 0, Math.min(1, dt * 8)); p.X = p.x; p.Z = p.z;
+  },
+  tick(dt) {
+    if (!this.m.dog) return; RESTS.tick(dt); for (const n in this.m) this.m[n].count = 0; const few = tier === 'Low' ? 1 : 0; this.fr = (this.fr || 0) + 1;
+    for (const p of this.L) { if (few && (p.n !== 'dog' || p.i > 2)) { p.on = false; continue; } if (!p.on) { if ((this.fr + p.i) % 4 === 0) this.place(p); continue; } if (dt > 0) this.step(p, dt); if (!p.on) continue; const m = this.m[p.n], i = m.count++; m.setMatrixAt(i, _M.compose(_P.set(p.x, p.y, p.z), _Q.setFromEuler(_E.set(0, p.yaw, 0)), _S.setScalar(p.sc))); m.setColorAt(i, p.col); m.aG.setXY(i, p.ph, p.am < .02 ? 0 : p.am); }
+    for (const n in this.m) { const m = this.m[n]; m.visible = m.count > 0 || (m.wm = (m.wm || 0) + 1) < 90; if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.aG.needsUpdate = true; }
+  }
+};
